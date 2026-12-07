@@ -21,7 +21,7 @@ Allt körs i webbläsaren. Det finns inget bygge, ingen server och inga beroende
 - [Export](#export)
 - [Spara och ladda konfiguration](#spara-och-ladda-konfiguration)
 - [Hjälpsystemet](#hjälpsystemet)
-- [Säkerhet och publicering](#säkerhet-och-publicering)
+- [Säkerhet och publicering](#säkerhet-och-publicering) (inkl. GitHub Pages)
 - [Kända begränsningar](#kända-begränsningar)
 - [Så gör du vanliga ändringar](#så-gör-du-vanliga-ändringar)
 - [Testa](#testa)
@@ -40,6 +40,7 @@ Det finns inget att installera. För att publicera räcker det att lägga filen 
 ```
 padelkonfigurator/
 ├── README.md
+├── .github/workflows/pages.yml      ← publicerar senaste versionen på GitHub Pages
 └── prototype/
     ├── paddelkonfigurator-v1.html   ← tidiga prototyper
     ├── …
@@ -235,6 +236,16 @@ Appen är klientbaserad och har ingen backend. En säkerhetsgranskning av v10 hi
 - `referrer` är satt till `no-referrer`.
 - **Via HTTP-headers på hosten** (går inte i meta-tagg): `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`. GitHub Pages kan inte sätta egna headers, men Netlify, Cloudflare Pages, Vercel och nginx kan. Kör alltid **HTTPS**.
 - Överbelastning begränsas av valideringen (längd ≤ 6000 mm, stationsavstånd ≥ 5 mm), så loopar och STL-storlek är begränsade.
+
+### Publicering på GitHub Pages
+
+Arbetsflödet [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publicerar vid varje push till `main`:
+
+- Det väljer den **högsta** `prototype/paddelkonfigurator-vN.html` (`sort -V`) och kopierar den till `_site/index.html`. Det finns alltså ingen dubblerad fil i repot, och en ny version publiceras automatiskt när den pushas.
+- **Äldre versioner (v1–v9) publiceras inte**, så sidan har bara den version som har CSP och härdning.
+- **Engångsinställning:** i repots *Settings → Pages* ska *Source* vara **GitHub Actions**. Därefter bygger och publicerar arbetsflödet av sig självt (se fliken *Actions*).
+- Adressen blir `https://<användare>.github.io/<repo>/`. Allt i appen använder relativa sökvägar utan externa resurser, så den fungerar under en undersökväg.
+- GitHub Pages kan inte sätta egna HTTP-headers (se ovan), så bara meta-CSP:n gäller.
 
 ## Kända begränsningar
 
