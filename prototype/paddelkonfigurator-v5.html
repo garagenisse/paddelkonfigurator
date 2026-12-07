@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grönlandspaddel Konfigurator, 3D-vy & 1:1 Mallgenerator</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --primary: #1b4965;
+      --accent: #d97706;
+      --text: #1e293b;
+      --border: #cbd5e1;
+      --highlight: #ecfdf5;
+      --highlight-border: #10b981;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 950px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border: 1px solid var(--border);
+    }
+    h1 { font-size: 1.4rem; margin-top: 0; margin-bottom: 6px; color: var(--primary); }
+    h2 { font-size: 1.1rem; margin-top: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+    
+    /* Hopällbara sektioner (Accordion / Details) */
+    details.panel-section {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 10px;
+      background: #ffffff;
+      overflow: hidden;
+    }
+    details.panel-section summary {
+      background: #f1f5f9;
+      padding: 9px 12px;
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--primary);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+    details.panel-section summary::-webkit-details-marker {
+      display: none;
+    }
+    details.panel-section summary::after {
+      content: "▼";
+      font-size: 0.7rem;
+      color: #64748b;
+      transition: transform 0.2s ease;
+    }
+    details.panel-section[open] summary::after {
+      transform: rotate(180deg);
+    }
+    details.panel-section summary:hover {
+      background: #e2e8f0;
+    }
+    .section-content {
+      padding: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .accordion-controls {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .accordion-controls button {
+      margin-top: 0;
+      padding: 5px 8px;
+      font-size: 0.78rem;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+    }
+    .accordion-controls button:hover {
+      background: #cbd5e1;
+    }
+
+    .form-group { margin-bottom: 10px; }
+    .form-group:last-child { margin-bottom: 0; }
+    label { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 600; }
+    label span { font-weight: normal; color: #64748b; font-size: 0.78rem; }
+    input[type="number"], select {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.9rem;
+      box-sizing: border-box;
+      margin-top: 3px;
+      background: #fff;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:hover { background: #13354a; }
+    button.secondary { background: var(--accent); }
+    button.secondary:hover { background: #b45309; }
+    
+    /* 3D Viewer styles */
+    .viewer-3d-box {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: linear-gradient(180deg, #e2e8f0 0%, #f8fafc 100%);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    canvas#paddle3d {
+      display: block;
+      width: 100%;
+      height: 330px;
+      cursor: grab;
+      touch-action: none;
+    }
+    canvas#paddle3d:active {
+      cursor: grabbing;
+    }
+    .viewer-controls {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .viewer-controls button {
+      width: auto;
+      margin: 0;
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--primary);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .viewer-controls button:hover {
+      background: #ffffff;
+      border-color: var(--primary);
+    }
+    .viewer-hint {
+      position: absolute;
+      bottom: 8px;
+      left: 12px;
+      font-size: 0.78rem;
+      color: #475569;
+      background: rgba(255,255,255,0.75);
+      padding: 2px 8px;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .svg-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: right;
+    }
+    th { background: #f1f5f9; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    .legend { font-size: 0.85rem; margin-bottom: 10px; display: flex; gap: 15px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 12px; height: 3px; display: inline-block; }
+    
+    /* Sammanfattning & Hydrodynamik */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .stat-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .stat-box.highlight {
+      background: var(--highlight);
+      border-color: var(--highlight-border);
+    }
+    .stat-label { font-size: 0.78rem; color: #475569; font-weight: 600; }
+    .stat-value { font-size: 1.2rem; font-weight: 700; color: var(--primary); margin-top: 2px; }
+    .stat-box.highlight .stat-value { color: #065f46; }
+    .stat-sub { font-size: 0.74rem; color: #64748b; margin-top: 2px; }
+    
+    .wood-table th, .wood-table td { text-align: left; }
+    .wood-table td:nth-child(2), .wood-table th:nth-child(2),
+    .wood-table td:nth-child(3), .wood-table th:nth-child(3) { text-align: right; }
+    .active-wood { background-color: #ecfdf5; font-weight: 600; }
+
+    .info-callout {
+      background: #f8fafc;
+      border-left: 3px solid var(--primary);
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      color: #334155;
+      margin-bottom: 15px;
+      border-radius: 0 4px 4px 0;
+    }
+
+    @media print {
+      .viewer-3d-box, .no-print { display: none !important; }
+      .container { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- VÄNSTERPANEL: EXPANDERBARA SEKTIONER -->
+  <div class="card no-print">
+    <h1>Paddelkonfigurator</h1>
+    <p style="font-size: 0.83rem; color: #475569; margin-top: 0; margin-bottom: 10px;">
+      Mått i mm. Klicka på rubrikerna för att fälla ihop eller expandera sektioner.
+    </p>
+
+    <div class="accordion-controls">
+      <button type="button" onclick="toggleAllSections(true)">Expandera alla</button>
+      <button type="button" onclick="toggleAllSections(false)">Minimera alla</button>
+    </div>
+
+    <!-- SEKTION 1 -->
+    <details class="panel-section" open>
+      <summary>1. Råämne & Huvudmått</summary>
+      <div class="section-content">
+        <div class="form-group">
+          <label>Råämnets tjocklek (mm) <span>för sågdjup</span></label>
+          <input type="number" id="blankThickness" value="36" step="1">
+        </div>
+        <div class="form-group">
+          <label>Totallängd (mm)</label>
+          <input type="number" id="totalLength" value="2200" step="10">
+        </div>
+        <div class="form-group">
+          <label>Skaftlängd / Loom (mm)</label>
+          <input type="number" id="loomLength" value="500" step="10">
+        </div>
+        <div class="form-group">
+          <label>Skulderlängd (mm) <span>0 = skulderlös</span></label>
+          <input type="number" id="shoulderLength" value="60" step="5">
+        </div>
+      </div>
+    </details>
+
+    <!-- SEKTION 2 -->
+    <details class="panel-section" open>
+      <summary>2. Breddprofil (Tapered / Konisk)</summary>
+      <div class="section-content">
+        <div class="form-group">
+          <label>Skaftbredd (mm)</label>
+          <input type="number" id="loomWidth" value="34" step="1">
+        </div>
+        <div class="form-group">
+          <label>Bladbredd vid rot (mm) <span>efter skuldra</span></label>
+          <input type="number" id="rootWidth" value="56" step="1">
+        </div>
+        <div class="form-group">
+          <label>Max bladbredd vid spets (mm)</label>
+          <input type="number" id="bladeWidth" value="85" step="1">
+        </div>
+        <div class="form-group">
+          <label>Spetsradie / Avrundning (mm)</label>
+          <input type="number" id="tipRadius" value="22" step="2">
+        </div>
+      </div>
+    </details>
+
+    <!-- SEKTION 3 -->
+    <details class="panel-section">
+      <summary>3. Tjocklek & Fasning (8-kant)</summary>
+      <div class="section-content">
+        <div class="form-group">
+          <label>Skafttjocklek (mm)</label>
+          <input type="number" id="loomThickness" value="28" step="1">
+        </div>
+        <div class="form-group">
+          <label>Tjocklek vid bladrot (efter skuldra)</label>
+          <input type="number" id="rootThickness" value="16" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>Tjocklek vid bladspets (mm)</label>
+          <input type="number" id="tipThickness" value="6" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>Kanttjocklek före rundning (mm)</label>
+          <input type="number" id="edgeThickness" value="3.5" step="0.5">
+        </div>
+        <div class="form-group">
+          <label>Ryggåsens bredd rot / spets (mm)</label>
+          <div style="display:flex; gap:5px;">
+            <input type="number" id="ridgeRoot" value="12" step="1" title="Vid rot">
+            <input type="number" id="ridgeTip" value="4" step="1" title="Vid spets">
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- SEKTION 4 -->
+    <details class="panel-section" open>
+      <summary>4. Paddeltag & Nedsänkning i vatten</summary>
+      <div class="section-content">
+        <div class="form-group">
+          <label>Nedsänkt bladlängd (mm) <span>från spets</span></label>
+          <input type="number" id="immersedLength" value="650" step="10">
+        </div>
+        <div class="form-group">
+          <label>Kantvinkel / Canting (°) <span>0° = platt</span></label>
+          <input type="number" id="cantAngle" value="15" min="0" max="60" step="5">
+        </div>
+        <p style="font-size: 0.78rem; color: #64748b; margin: 6px 0 0 0;">
+          Vid grönlandspaddling sänks normalt hela bladet ned till skuldran (~600–750 mm) med ca 10–20° framåtlutad vinkel (canting).
+        </p>
+      </div>
+    </details>
+
+    <!-- SEKTION 5 -->
+    <details class="panel-section">
+      <summary>5. Träslag & Densitet</summary>
+      <div class="section-content">
+        <div class="form-group">
+          <label>Välj primärt träslag</label>
+          <select id="woodSelect" onchange="onWoodChange()">
+            <option value="370">Western Red Cedar (~370 kg/m³)</option>
+            <option value="430" selected>Gran / Sitkagran (~430 kg/m³)</option>
+            <option value="510">Furu / Kärnfuru (~510 kg/m³)</option>
+            <option value="530">Al (~530 kg/m³)</option>
+            <option value="590">Lärk (~590 kg/m³)</option>
+            <option value="680">Ask (~680 kg/m³)</option>
+            <option value="custom">Eget värde...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Densitet (kg/m³) <span>justerbar</span></label>
+          <input type="number" id="woodDensity" value="430" step="10">
+        </div>
+      </div>
+    </details>
+
+    <!-- SEKTION 6 -->
+    <details class="panel-section">
+      <summary>6. Stationer (Sågintervall)</summary>
+      <div class="section-content">
+        <div class="form-group">
+          <label>Stationsintervall (mm)</label>
+          <input type="number" id="stationStep" value="50" step="10">
+        </div>
+      </div>
+    </details>
+
+    <button onclick="downloadSVG()">Ladda ner 1:1 SVG-mall (Halv paddel)</button>
+    <button class="secondary" onclick="window.print()">Skriv ut tabell & översikt</button>
+  </div>
+
+  <!-- HÖGERPANEL: 3D-VY, HYDRODYNAMIK, VIKT, RITNING & TABELL -->
+  <div class="card">
+    <h2 style="margin-top:0;">Interaktiv 3D-visualisering</h2>
+    <div class="viewer-3d-box">
+      <canvas id="paddle3d"></canvas>
+      <div class="viewer-controls">
+        <button type="button" onclick="setCameraView(0.45, -0.55, 1.0)">3D-vy</button>
+        <button type="button" onclick="setCameraView(0, -1.57, 1.05)">Planvy</button>
+        <button type="button" onclick="setCameraView(0, 0, 1.05)">Profil</button>
+        <button type="button" onclick="setCameraView(1.57, -0.15, 2.2)">Spets / Fas</button>
+      </div>
+      <div class="viewer-hint">Dra med mus/finger för att vrida • Scrolla för att zooma</div>
+    </div>
+
+    <h2>Effektiv paddelyta & Viktöversikt</h2>
+    <div class="summary-grid">
+      <div class="stat-box highlight">
+        <div class="stat-label">Effektiv projicerad yta</div>
+        <div class="stat-value" id="effAreaDisplay">- cm²</div>
+        <div class="stat-sub" id="effAreaSub">Vid 15° vinkel & 650 mm djup</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Total bladyta (1 blad)</div>
+        <div class="stat-value" id="bladeAreaDisplay">- cm²</div>
+        <div class="stat-sub" id="bladeLenSub">Bladlängd: - mm</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Estimerad totalvikt</div>
+        <div class="stat-value" id="estWeightDisplay">- g</div>
+        <div class="stat-sub" id="estVolDisplay">Volym: - cm³</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Borttaget spill från ämne</div>
+        <div class="stat-value" id="wastePercentDisplay">- %</div>
+        <div class="stat-sub" id="rawWeightDisplay">Råämne: - g</div>
+      </div>
+    </div>
+
+    <div class="info-callout">
+      <strong>Så räknas effektiv paddelyta:</strong> Ett grönlandsblad är smalare men längre än en europaddel (som normalt ligger på ca 550–680 cm²). Konfiguratorn summerar bladets exakta area från spetsen och inåt längs ditt angivna <em>nedsänkningsdjup</em>, samt beräknar den <strong>projicerade ytan</strong> (<code>Area × cos(vinkel)</code>) som bromsar mot vattnet vid paddeltagets kantvinkel (canting).
+    </div>
+
+    <details class="panel-section" style="margin-bottom: 20px;">
+      <summary>Jämför vikt mellan olika träslag (klicka för att visa)</summary>
+      <div class="section-content" style="padding:0;">
+        <table class="wood-table" id="woodComparisonTable" style="border:none;">
+          <thead>
+            <tr>
+              <th>Träslag</th>
+              <th>Densitet</th>
+              <th>Estimerad paddelvikt</th>
+              <th>Karaktär & Egenskaper</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </details>
+
+    <h2>2D-Ritning & Faslinjer (Halv paddel: Centrum → Spets)</h2>
+    <div class="legend">
+      <span><i class="dot" style="background:#0f172a;"></i> Ytterkontur</span>
+      <span><i class="dot" style="background:#d97706;"></i> Faslinje (8-kant)</span>
+      <span><i class="dot" style="background:#3b82f6;"></i> Sågstationer</span>
+      <span><i class="dot" style="background:#0ea5e9;"></i> Vattenlinje (nedsänkning)</span>
+    </div>
+
+    <div class="svg-wrapper" id="previewContainer"></div>
+
+    <h2>Stationstabell: Sågdjup & Fasningsmått</h2>
+    <p style="font-size: 0.85rem; color: #475569;">
+      <strong>Sågdjup/sida:</strong> Hur djupt du sågar från råämnets ovansida och undersida för att nå rätt tjocklek.<br>
+      <strong>Fas ovansida:</strong> Mått från bladets ytterkant in mot ryggåsen. <strong>Fas kant:</strong> Mått från ovansida ned på bladkanten.
+    </p>
+    <div style="overflow-x:auto;">
+      <table id="stationTable">
+        <thead>
+          <tr>
+            <th>Station (från mitt)</th>
+            <th>Zon</th>
+            <th>Bredd (W)</th>
+            <th>Tjocklek (T)</th>
+            <th>Sågdjup / sida</th>
+            <th>Fas ovansida (in från kant)</th>
+            <th>Fas kant (ned från topp)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const WOOD_PRESETS = [
+    { name: "Western Red Cedar", density: 370, desc: "Mycket lätt, mjukt och skonsamt för axlar. Kräver ofta spetsförstärkning." },
+    { name: "Gran / Sitkagran", density: 430, desc: "Klassiskt val. Mycket bra balans mellan låg vikt, spänst och styrka." },
+    { name: "Furu / Kärnfuru", density: 510, desc: "Lättillgängligt, segt och tåligt med fin ådring." },
+    { name: "Al", density: 530, desc: "Jämn struktur, lättarbetat med hyvel och bra stöttålighet." },
+    { name: "Lärk", density: 590, desc: "Hårt, rötbeständigt och styvt med vacker rödaktig ton." },
+    { name: "Ask", density: 680, desc: "Extremt starkt och slagtåligt, perfekt som spetsförstärkning eller stormpaddel." }
+  ];
+
+  const inputs = document.querySelectorAll('input');
+  inputs.forEach(input => input.addEventListener('input', updateAll));
+
+  function toggleAllSections(openState) {
+    document.querySelectorAll('.card.no-print details.panel-section').forEach(el => {
+      el.open = openState;
+    });
+  }
+
+  function onWoodChange() {
+    const sel = document.getElementById('woodSelect').value;
+    if (sel !== 'custom') {
+      document.getElementById('woodDensity').value = sel;
+    }
+    updateAll();
+  }
+
+  function getParams() {
+    return {
+      blankT: parseFloat(document.getElementById('blankThickness').value) || 36,
+      totalL: parseFloat(document.getElementById('totalLength').value) || 2200,
+      loomL: parseFloat(document.getElementById('loomLength').value) || 500,
+      shoulderL: parseFloat(document.getElementById('shoulderLength').value) || 60,
+      loomW: parseFloat(document.getElementById('loomWidth').value) || 34,
+      rootW: parseFloat(document.getElementById('rootWidth').value) || 56,
+      bladeW: parseFloat(document.getElementById('bladeWidth').value) || 85,
+      tipR: parseFloat(document.getElementById('tipRadius').value) || 22,
+      loomT: parseFloat(document.getElementById('loomThickness').value) || 28,
+      rootT: parseFloat(document.getElementById('rootThickness').value) || 16,
+      tipT: parseFloat(document.getElementById('tipThickness').value) || 6,
+      edgeT: parseFloat(document.getElementById('edgeThickness').value) || 3.5,
+      ridgeRoot: parseFloat(document.getElementById('ridgeRoot').value) || 12,
+      ridgeTip: parseFloat(document.getElementById('ridgeTip').value) || 4,
+      immersedL: parseFloat(document.getElementById('immersedLength').value) || 650,
+      cantAngle: parseFloat(document.getElementById('cantAngle').value) || 0,
+      density: parseFloat(document.getElementById('woodDensity').value) || 430,
+      step: parseFloat(document.getElementById('stationStep').value) || 50
+    };
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function getGeometryAt(x, p) {
+    const halfL = p.totalL / 2;
+    const halfLoom = p.loomL / 2;
+    const shoulderEnd = halfLoom + p.shoulderL;
+    const bladeLen = Math.max(1, halfL - shoulderEnd);
+
+    let zone = "Skaft";
+    let w = p.loomW;
+    let t = p.loomT;
+    let ridgeW = p.loomW * 0.45;
+
+    if (x <= halfLoom) {
+      zone = "Skaft";
+    } else if (x <= shoulderEnd && p.shoulderL > 0) {
+      zone = "Skuldra";
+      const s = smoothstep(halfLoom, shoulderEnd, x);
+      w = p.loomW + (p.rootW - p.loomW) * s;
+      t = p.loomT + (p.rootT - p.loomT) * s;
+      ridgeW = (p.loomW * 0.45) * (1 - s) + p.ridgeRoot * s;
+    } else {
+      zone = "Blad";
+      const u = Math.max(0, Math.min(1, (x - shoulderEnd) / bladeLen));
+      // Tapered (konisk) bredd från bladroten ut mot spetsen
+      let taperedW = p.rootW + (p.bladeW - p.rootW) * u;
+      w = taperedW;
+
+      // Spetsrundning
+      const distFromTip = halfL - x;
+      if (distFromTip < p.tipR && p.tipR > 0) {
+        const dy = p.tipR - distFromTip;
+        const chordReduction = p.tipR - Math.sqrt(Math.max(0, p.tipR * p.tipR - dy * dy));
+        w = Math.max(8, taperedW - 2 * chordReduction);
+      }
+
+      t = p.rootT + (p.tipT - p.rootT) * u;
+      ridgeW = p.ridgeRoot + (p.ridgeTip - p.ridgeRoot) * u;
+    }
+
+    const sawDepth = Math.max(0, (p.blankT - t) / 2);
+    const bevelTopInset = Math.max(0, (w - ridgeW) / 2);
+    const bevelEdgeDrop = Math.max(0, (t - p.edgeT) / 2);
+    const effEdgeT = Math.min(t, p.edgeT);
+    const effRidgeW = Math.min(w, ridgeW);
+    const crossSectionArea = (w * t) - ((w - effRidgeW) * (t - effEdgeT) / 2);
+
+    return { x, zone, w, t, sawDepth, ridgeW: effRidgeW, edgeT: effEdgeT, bevelTopInset, bevelEdgeDrop, crossSectionArea };
+  }
+
+  function calculateMetrics(p) {
+    const halfL = p.totalL / 2;
+    const halfLoom = p.loomL / 2;
+    const shoulderEnd = halfLoom + p.shoulderL;
+    const immersionStart = Math.max(0, halfL - p.immersedL);
+
+    const dx = 1; // 1 mm steg för hög integrationsexakthet
+    let halfVolumeMm3 = 0;
+    let halfBlankVolMm3 = 0;
+    let totalBladeAreaMm2 = 0;
+    let immersedAreaMm2 = 0;
+
+    for (let x = 0; x < halfL; x += dx) {
+      const g1 = getGeometryAt(x, p);
+      const g2 = getGeometryAt(Math.min(halfL, x + dx), p);
+      const avgCrossArea = (g1.crossSectionArea + g2.crossSectionArea) / 2;
+      const avgW = (g1.w + g2.w) / 2;
+
+      halfVolumeMm3 += avgCrossArea * dx;
+      halfBlankVolMm3 += (p.bladeW * p.blankT) * dx;
+
+      // Total bladyta (efter skuldran)
+      if (x >= shoulderEnd) {
+        totalBladeAreaMm2 += avgW * dx;
+      }
+
+      // Nedsänkt yta (från spetsen och inåt)
+      if (x >= immersionStart) {
+        immersedAreaMm2 += avgW * dx;
+      }
+    }
+
+    const totalVolumeCm3 = (halfVolumeMm3 * 2) / 1000;
+    const totalBlankCm3 = (halfBlankVolMm3 * 2) / 1000;
+    const weightGrams = totalVolumeCm3 * (p.density / 1000);
+    const blankWeightGrams = totalBlankCm3 * (p.density / 1000);
+    const wastePercent = totalBlankCm3 > 0 ? ((totalBlankCm3 - totalVolumeCm3) / totalBlankCm3) * 100 : 0;
+
+    const totalBladeAreaCm2 = totalBladeAreaMm2 / 100;
+    const immersedAreaCm2 = immersedAreaMm2 / 100;
+    const cantRad = (p.cantAngle * Math.PI) / 180;
+    const effectiveAreaCm2 = immersedAreaCm2 * Math.cos(cantRad);
+    const bladeLengthMm = Math.max(0, halfL - shoulderEnd);
+
+    return {
+      totalVolumeCm3,
+      weightGrams,
+      blankWeightGrams,
+      wastePercent,
+      totalBladeAreaCm2,
+      immersedAreaCm2,
+      effectiveAreaCm2,
+      bladeLengthMm
+    };
+  }
+
+  /* ==========================================================================
+     3D RENDERING ENGINE (Vanilla HTML5 Canvas 3D)
+     ========================================================================== */
+  const canvas = document.getElementById('paddle3d');
+  const ctx = canvas.getContext('2d');
+  let camRotX = 0.45;
+  let camRotY = -0.55;
+  let camZoom = 1.0;
+  let isDragging = false;
+  let lastMouseX = 0;
+  let lastMouseY = 0;
+
+  function setCameraView(rx, ry, z) {
+    camRotX = rx;
+    camRotY = ry;
+    camZoom = z;
+    render3D();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    camRotY += dx * 0.008;
+    camRotX += dy * 0.008;
+    camRotX = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, camRotX));
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+    render3D();
+  });
+
+  canvas.addEventListener('pointerup', (e) => {
+    isDragging = false;
+    canvas.releasePointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.1 : 0.9;
+    camZoom = Math.max(0.4, Math.min(4.5, camZoom * factor));
+    render3D();
+  }, { passive: false });
+
+  function getWoodBaseColor(density) {
+    if (density <= 390) return [178, 102, 66];
+    if (density <= 470) return [224, 186, 132];
+    if (density <= 550) return [209, 154, 96];
+    if (density <= 620) return [192, 128, 74];
+    return [184, 156, 114];
+  }
+
+  function render3D() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const W = rect.width;
+    const H = rect.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const p = getParams();
+    const halfL = p.totalL / 2;
+    const immersionStart = Math.max(0, halfL - p.immersedL);
+
+    const xCoords = [];
+    const step = 18;
+    for (let x = -halfL; x < halfL; x += step) xCoords.push(x);
+    xCoords.push(halfL);
+
+    const rings = xCoords.map(x => {
+      const g = getGeometryAt(Math.abs(x), p);
+      const hw = g.w / 2;
+      const ht = g.t / 2;
+      const hr = g.ridgeW / 2;
+      const he = g.edgeT / 2;
+      const isImmersed = Math.abs(x) >= immersionStart;
+      return {
+        x,
+        isImmersed,
+        pts: [
+          [x, -hr,  ht],
+          [x,  hr,  ht],
+          [x,  hw,  he],
+          [x,  hw, -he],
+          [x,  hr, -ht],
+          [x, -hr, -ht],
+          [x, -hw, -he],
+          [x, -hw,  he]
+        ]
+      };
+    });
+
+    const cosY = Math.cos(camRotY), sinY = Math.sin(camRotY);
+    const cosX = Math.cos(camRotX), sinX = Math.sin(camRotX);
+    const baseScale = (W * 0.85) / p.totalL * camZoom;
+    const fov = 1800;
+
+    function project(pt) {
+      let x = pt[0], y = pt[1], z = pt[2];
+      let x1 = x * cosY - z * sinY;
+      let z1 = x * sinY + z * cosY;
+      let y2 = y * cosX - z1 * sinX;
+      let z2 = y * sinX + z1 * cosX;
+
+      const persp = fov / (fov + z2 * baseScale * 0.4);
+      return {
+        sx: W / 2 + x1 * baseScale * persp,
+        sy: H / 2 + y2 * baseScale * persp,
+        z: z2,
+        vx: x1, vy: y2, vz: z2
+      };
+    }
+
+    const projRings = rings.map(r => ({
+      isImmersed: r.isImmersed,
+      pts: r.pts.map(project)
+    }));
+    const faces = [];
+    const baseRGB = getWoodBaseColor(p.density);
+    const lightDir = { x: 0.35, y: -0.65, z: -0.67 };
+
+    for (let i = 0; i < projRings.length - 1; i++) {
+      const r1 = projRings[i].pts;
+      const r2 = projRings[i + 1].pts;
+      const immersed = projRings[i].isImmersed && projRings[i + 1].isImmersed;
+
+      for (let j = 0; j < 8; j++) {
+        const nextJ = (j + 1) % 8;
+        const p0 = r1[j];
+        const p1 = r2[j];
+        const p2 = r2[nextJ];
+        const p3 = r1[nextJ];
+
+        const ux = p1.vx - p0.vx, uy = p1.vy - p0.vy, uz = p1.vz - p0.vz;
+        const vx = p3.vx - p0.vx, vy = p3.vy - p0.vy, vz = p3.vz - p0.vz;
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        if (nz > 0.15) continue;
+
+        const diff = Math.max(0, -(nx * lightDir.x + ny * lightDir.y + nz * lightDir.z));
+        const shade = 0.48 + 0.52 * diff;
+        const avgZ = (p0.z + p1.z + p2.z + p3.z) / 4;
+
+        // Lätt blåaktig ton på den del av bladet som är nedsänkt i vattnet
+        let r = baseRGB[0], g = baseRGB[1], b = baseRGB[2];
+        if (immersed) {
+          r = r * 0.85 + 14 * 0.15;
+          g = g * 0.90 + 165 * 0.10;
+          b = b * 0.82 + 233 * 0.18;
+        }
+
+        faces.push({
+          pts: [p0, p1, p2, p3],
+          z: avgZ,
+          color: `rgb(${Math.round(r * shade)}, ${Math.round(g * shade)}, ${Math.round(b * shade)})`,
+          isRidgeEdge: (j === 0 || j === 4)
+        });
+      }
+    }
+
+    [0, projRings.length - 1].forEach((idx, endIdx) => {
+      const r = projRings[idx].pts;
+      const avgZ = r.reduce((acc, pt) => acc + pt.z, 0) / 8;
+      faces.push({
+        pts: endIdx === 0 ? [...r].reverse() : r,
+        z: avgZ,
+        color: `rgb(${Math.round(baseRGB[0]*0.65)}, ${Math.round(baseRGB[1]*0.65)}, ${Math.round(baseRGB[2]*0.65)})`,
+        isRidgeEdge: false
+      });
+    });
+
+    faces.sort((a, b) => b.z - a.z);
+
+    faces.forEach(f => {
+      ctx.beginPath();
+      ctx.moveTo(f.pts[0].sx, f.pts[0].sy);
+      for (let k = 1; k < f.pts.length; k++) {
+        ctx.lineTo(f.pts[k].sx, f.pts[k].sy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = f.color;
+      ctx.fill();
+      ctx.strokeStyle = "rgba(30, 41, 59, 0.14)";
+      ctx.lineWidth = 0.6;
+      ctx.stroke();
+    });
+
+    ctx.restore();
+  }
+
+  /* ==========================================================================
+     2D SVG & TABELLER
+     ========================================================================== */
+  function generateSVGString(p, isExport = false) {
+    const halfL = p.totalL / 2;
+    const immersionStart = Math.max(0, halfL - p.immersedL);
+    const margin = 30;
+    const topViewY = 85;
+    const sideViewY = 235;
+    const totalW = halfL + margin * 2;
+    const totalH = 335;
+
+    const pts = [];
+    const resolution = 2;
+    for (let x = 0; x <= halfL; x += resolution) {
+      pts.push(getGeometryAt(x, p));
+    }
+    if (pts[pts.length - 1].x < halfL) {
+      pts.push(getGeometryAt(halfL, p));
+    }
+
+    let topOutline = `M ${margin} ${topViewY - pts[0].w / 2} `;
+    pts.forEach(pt => { topOutline += `L ${margin + pt.x} ${topViewY - pt.w / 2} `; });
+    for (let i = pts.length - 1; i >= 0; i--) {
+      topOutline += `L ${margin + pts[i].x} ${topViewY + pts[i].w / 2} `;
+    }
+    topOutline += "Z";
+
+    // Blå markering för nedsänkt yta i 2D-ritningen
+    let immersedPoly = "";
+    const immPts = pts.filter(pt => pt.x >= immersionStart);
+    if (immPts.length > 1) {
+      immersedPoly = `M ${margin + immPts[0].x} ${topViewY - immPts[0].w / 2} `;
+      immPts.forEach(pt => { immersedPoly += `L ${margin + pt.x} ${topViewY - pt.w / 2} `; });
+      for (let i = immPts.length - 1; i >= 0; i--) {
+        immersedPoly += `L ${margin + immPts[i].x} ${topViewY + immPts[i].w / 2} `;
+      }
+      immersedPoly += "Z";
+    }
+
+    let ridgeUpper = `M ${margin} ${topViewY - pts[0].ridgeW / 2} `;
+    let ridgeLower = `M ${margin} ${topViewY + pts[0].ridgeW / 2} `;
+    pts.forEach(pt => {
+      ridgeUpper += `L ${margin + pt.x} ${topViewY - pt.ridgeW / 2} `;
+      ridgeLower += `L ${margin + pt.x} ${topViewY + pt.ridgeW / 2} `;
+    });
+
+    let sideOutline = `M ${margin} ${sideViewY - pts[0].t / 2} `;
+    pts.forEach(pt => { sideOutline += `L ${margin + pt.x} ${sideViewY - pt.t / 2} `; });
+    for (let i = pts.length - 1; i >= 0; i--) {
+      sideOutline += `L ${margin + pts[i].x} ${sideViewY + pts[i].t / 2} `;
+    }
+    sideOutline += "Z";
+
+    let edgeUpper = `M ${margin} ${sideViewY - pts[0].edgeT / 2} `;
+    let edgeLower = `M ${margin} ${sideViewY + pts[0].edgeT / 2} `;
+    pts.forEach(pt => {
+      edgeUpper += `L ${margin + pt.x} ${sideViewY - pt.edgeT / 2} `;
+      edgeLower += `L ${margin + pt.x} ${sideViewY + pt.edgeT / 2} `;
+    });
+
+    const blankRect = `<rect x="${margin}" y="${sideViewY - p.blankT / 2}" width="${halfL}" height="${p.blankT}" fill="none" stroke="#94a3b8" stroke-dasharray="4,4" stroke-width="0.8"/>`;
+
+    let stationLines = "";
+    for (let x = 0; x <= halfL; x += p.step) {
+      const sx = margin + x;
+      stationLines += `
+        <line x1="${sx}" y1="${topViewY - p.bladeW/2 - 10}" x2="${sx}" y2="${sideViewY + p.blankT/2 + 15}" stroke="#3b82f6" stroke-width="0.6" stroke-dasharray="2,2"/>
+        <text x="${sx}" y="${sideViewY + p.blankT/2 + 26}" font-size="8" fill="#3b82f6" text-anchor="middle" font-family="sans-serif">${x}</text>
+      `;
+    }
+
+    const waterlineX = margin + immersionStart;
+    const waterlineSvg = `
+      <line x1="${waterlineX}" y1="${topViewY - p.bladeW/2 - 14}" x2="${waterlineX}" y2="${topViewY + p.bladeW/2 + 14}" stroke="#0ea5e9" stroke-width="1.2" stroke-dasharray="4,2"/>
+      <text x="${waterlineX}" y="${topViewY - p.bladeW/2 - 17}" font-size="8" fill="#0284c7" text-anchor="middle" font-family="sans-serif" font-weight="bold">Vattenlinje</text>
+    `;
+
+    const calBox = `
+      <g transform="translate(${totalW - 130}, 15)">
+        <rect x="0" y="0" width="100" height="50" fill="none" stroke="#0f172a" stroke-width="1"/>
+        <text x="50" y="22" font-size="9" text-anchor="middle" font-family="sans-serif" font-weight="bold">SKALTEST: 100 x 50 mm</text>
+        <text x="50" y="35" font-size="8" text-anchor="middle" font-family="sans-serif">Kontrollmät före sågning</text>
+      </g>
+    `;
+
+    const widthAttr = isExport ? `width="${totalW}mm" height="${totalH}mm"` : `width="100%" height="auto"`;
+
+    return `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" ${widthAttr}>
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        ${calBox}
+        <text x="${margin}" y="25" font-size="12" font-weight="bold" font-family="sans-serif" fill="#0f172a">
+          GRÖNLANDSPADDEL (HALV MALL: ${p.totalL} mm total / ${p.loomL} mm skaft)
+        </text>
+        <text x="${margin}" y="42" font-size="9" font-family="sans-serif" fill="#475569">
+          1. PLANVY (Ovansida): Klistra på ämnet. Orange linjer = fasgräns för ryggås.
+        </text>
+
+        ${stationLines}
+        ${immersedPoly ? `<path d="${immersedPoly}" fill="#e0f2fe" fill-opacity="0.55" stroke="none"/>` : ''}
+        ${waterlineSvg}
+
+        <line x1="${margin - 10}" y1="${topViewY}" x2="${margin + halfL + 10}" y2="${topViewY}" stroke="#cbd5e1" stroke-width="0.8"/>
+        <path d="${topOutline}" fill="none" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="${ridgeUpper}" fill="none" stroke="#d97706" stroke-width="1"/>
+        <path d="${ridgeLower}" fill="none" stroke="#d97706" stroke-width="1"/>
+
+        <text x="${margin}" y="${sideViewY - p.blankT/2 - 12}" font-size="9" font-family="sans-serif" fill="#475569">
+          2. SIDOPROFIL: Streckad ram = råämne (${p.blankT} mm). Orange linjer = kantfas (${p.edgeT} mm).
+        </text>
+        ${blankRect}
+        <line x1="${margin - 10}" y1="${sideViewY}" x2="${margin + halfL + 10}" y2="${sideViewY}" stroke="#cbd5e1" stroke-width="0.8"/>
+        <path d="${sideOutline}" fill="none" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="${edgeUpper}" fill="none" stroke="#d97706" stroke-width="1"/>
+        <path d="${edgeLower}" fill="none" stroke="#d97706" stroke-width="1"/>
+      </svg>
+    `;
+  }
+
+  function updateAll() {
+    const p = getParams();
+    const metrics = calculateMetrics(p);
+
+    // Uppdatera nyckeltal för hydrodynamik & vikt
+    document.getElementById('effAreaDisplay').textContent = `${Math.round(metrics.effectiveAreaCm2)} cm²`;
+    document.getElementById('effAreaSub').textContent = `Nedsänkt: ${Math.round(metrics.immersedAreaCm2)} cm² vid ${p.cantAngle}° vinkel`;
+    document.getElementById('bladeAreaDisplay').textContent = `${Math.round(metrics.totalBladeAreaCm2)} cm²`;
+    document.getElementById('bladeLenSub').textContent = `Bladlängd: ${Math.round(metrics.bladeLengthMm)} mm`;
+
+    document.getElementById('estWeightDisplay').textContent = `${Math.round(metrics.weightGrams)} g`;
+    document.getElementById('estVolDisplay').textContent = `Volym: ${metrics.totalVolumeCm3.toFixed(0)} cm³`;
+    document.getElementById('wastePercentDisplay').textContent = `${metrics.wastePercent.toFixed(0)} %`;
+    document.getElementById('rawWeightDisplay').textContent = `Råämne: ${Math.round(metrics.blankWeightGrams)} g`;
+
+    // Uppdatera träslagsjämförelse
+    const woodTbody = document.querySelector('#woodComparisonTable tbody');
+    woodTbody.innerHTML = '';
+    WOOD_PRESETS.forEach(w => {
+      const wGrams = metrics.totalVolumeCm3 * (w.density / 1000);
+      const isSelected = Math.abs(w.density - p.density) < 5;
+      const tr = document.createElement('tr');
+      if (isSelected) tr.className = 'active-wood';
+      tr.innerHTML = `
+        <td>${w.name}</td>
+        <td>${w.density} kg/m³</td>
+        <td><strong>${Math.round(wGrams)} g</strong></td>
+        <td style="font-size: 0.8rem; color: #475569;">${w.desc}</td>
+      `;
+      woodTbody.appendChild(tr);
+    });
+
+    // Uppdatera 2D SVG
+    document.getElementById('previewContainer').innerHTML = generateSVGString(p, false);
+
+    // Uppdatera stationstabell
+    const tbody = document.querySelector('#stationTable tbody');
+    tbody.innerHTML = '';
+    const halfL = p.totalL / 2;
+
+    const stations = new Set([0, p.loomL / 2, (p.loomL / 2) + p.shoulderL, halfL]);
+    for (let x = 0; x <= halfL; x += p.step) {
+      stations.add(x);
+    }
+    const sortedStations = Array.from(stations).filter(x => x <= halfL).sort((a, b) => a - b);
+
+    sortedStations.forEach(x => {
+      const g = getGeometryAt(x, p);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${g.x.toFixed(0)} mm</strong></td>
+        <td>${g.zone}</td>
+        <td>${g.w.toFixed(1)} mm</td>
+        <td>${g.t.toFixed(1)} mm</td>
+        <td style="background:#fef3c7; font-weight:bold;">${g.sawDepth.toFixed(1)} mm</td>
+        <td>${g.bevelTopInset.toFixed(1)} mm</td>
+        <td>${g.bevelEdgeDrop.toFixed(1)} mm</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    // Uppdatera 3D-visualisering
+    render3D();
+  }
+
+  function downloadSVG() {
+    const p = getParams();
+    const svgContent = generateSVGString(p, true);
+    const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `gronlandspaddel_${p.totalL}mm_mall.svg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  window.addEventListener('resize', render3D);
+  updateAll();
+</script>
+</body>
+</html>
