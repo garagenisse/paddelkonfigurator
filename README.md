@@ -2,7 +2,7 @@
 
 Ett verktyg för att planera och såga en grönlandspaddel. Man matar in måtten, och verktyget räknar ut en **sågtabell** (hur djupt man sågar in från råämnet vid varje station), ritar en 1:1-mall, visar paddeln i 3D och kan exportera en STL-fil för CNC.
 
-Allt körs i webbläsaren. Det finns inget bygge, ingen server och inga beroenden. Öppna HTML-filen med dubbelklick (`file://`) eller lägg den på valfri statisk webbhost.
+Allt körs i webbläsaren. Det finns inget bygge, ingen server och inga beroenden. Öppna HTML-filen med dubbelklick (`file://`) eller lägg den på valfri statisk webbhost. Den enda externa kopplingen är anonym besöksstatistik, som bara körs på den publicerade sidan (se [Besöksstatistik](#besöksstatistik)).
 
 > **Nuvarande version: [`prototype/paddelkonfigurator-v10.html`](prototype/paddelkonfigurator-v10.html).**
 > De äldre filerna (v1–v9) ligger kvar som historik. Se [Versioner](#versioner).
@@ -232,7 +232,7 @@ Konfigurationen sparas som en liten JSON-fil med bara indata (inga kamerapositio
 Appen är klientbaserad och har ingen backend. En säkerhetsgranskning av v10 hittade **inga utnyttjningsbara sårbarheter**.
 
 - Alla `innerHTML`/mallsträngar får bara siffror (via `parseFloat` och `Number.isFinite`) eller konstanter. Indata från importerade filer sätts med `.value`/`textContent`. **Behåll den regeln:** lägg aldrig filinnehåll eller fri text i `innerHTML`.
-- **CSP via `<meta>`:** `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`. Den blockerar nätverksanrop, externa skript och resurser och formulär. `unsafe-inline` behövs eftersom skriptet och ca 25 `onclick`-hanterare är inline. Vill du ha en strikt policy: flytta hanterarna till `addEventListener` och använd en hash i `script-src`.
+- **CSP via `<meta>`:** `default-src 'none'; script-src 'unsafe-inline' https://gc.zgo.at; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://garagenisse.goatcounter.com/count; object-src 'none'; base-uri 'none'; form-action 'none'`. Den blockerar allt externt utom besöksstatistiken (se [Besöksstatistik](#besöksstatistik)), samt formulär och inbäddade objekt. `unsafe-inline` behövs eftersom skriptet och ca 25 `onclick`-hanterare är inline. Vill du ha en strikt policy: flytta hanterarna till `addEventListener` och använd en hash i `script-src`.
 - `referrer` är satt till `no-referrer`.
 - **Via HTTP-headers på hosten** (går inte i meta-tagg): `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`. GitHub Pages kan inte sätta egna headers, men Netlify, Cloudflare Pages, Vercel och nginx kan. Kör alltid **HTTPS**.
 - Överbelastning begränsas av valideringen (längd ≤ 6000 mm, stationsavstånd ≥ 5 mm), så loopar och STL-storlek är begränsade.
@@ -244,8 +244,19 @@ Arbetsflödet [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publi
 - Det väljer den **högsta** `prototype/paddelkonfigurator-vN.html` (`sort -V`) och kopierar den till `_site/index.html`. Det finns alltså ingen dubblerad fil i repot, och en ny version publiceras automatiskt när den pushas.
 - **Äldre versioner (v1–v9) publiceras inte**, så sidan har bara den version som har CSP och härdning.
 - **Engångsinställning:** i repots *Settings → Pages* ska *Source* vara **GitHub Actions**. Därefter bygger och publicerar arbetsflödet av sig självt (se fliken *Actions*).
-- Adressen blir `https://<användare>.github.io/<repo>/`. Allt i appen använder relativa sökvägar utan externa resurser, så den fungerar under en undersökväg.
+- Adressen blir `https://<användare>.github.io/<repo>/`. Allt i appen använder relativa sökvägar och inga externa resurser (förutom statistiken), så den fungerar under en undersökväg.
 - GitHub Pages kan inte sätta egna HTTP-headers (se ovan), så bara meta-CSP:n gäller.
+
+### Besöksstatistik
+
+Den publicerade sidan använder [GoatCounter](https://www.goatcounter.com) för anonym statistik (inga cookies, inga personuppgifter). Dashboarden finns på `https://garagenisse.goatcounter.com`.
+
+- **Bara på `https:`.** Ett litet skript först i `<script>`-blocket laddar `https://gc.zgo.at/count.js` endast om `location.protocol === 'https:'`. Vid lokal körning (`file://`) eller `http://localhost` laddas inget och inga anrop görs, så egna tester räknas inte.
+- **Händelser:** `trackEvent(namn)` skickar bara ett händelsenamn: `export-stl`, `export-svg`, `save-config`, `load-config`. **Inga mått eller konfigurationer skickas.** Funktionen gör ingenting om statistiken inte är laddad (t.ex. vid annonsblockerare) och kan inte störa appen.
+- **CSP:** de enda externa undantagen är `script-src https://gc.zgo.at` och `connect-src https://garagenisse.goatcounter.com/count`.
+- **Sidfoten** informerar besökarna om statistiken. Ändras detta (annan tjänst eller mer data) måste sidfotens text och denna README uppdateras.
+- **Egna besök:** stäng av dina egna besök i GoatCounters inställningar, annars räknas de på den publicerade sidan.
+- **Byta eller ta bort statistiken:** ta bort startskriptet, `trackEvent` och dess anrop, och återställ `connect-src 'none'` och `script-src 'unsafe-inline'` i CSP:n.
 
 ## Kända begränsningar
 

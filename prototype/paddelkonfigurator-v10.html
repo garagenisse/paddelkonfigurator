@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Sidan är helt klientbaserad: inga nätverksanrop, externa resurser, formulär eller inramning behövs -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <!-- Helt klientbaserad. Enda externa undantaget är anonym besöksstatistik (GoatCounter): skriptet från gc.zgo.at och rapportering till garagenisse.goatcounter.com -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://gc.zgo.at; style-src 'unsafe-inline'; img-src data: blob:; connect-src https://garagenisse.goatcounter.com/count; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>Grönlandspaddel Konfigurator v10 (Hjälp & guide, kontroll av orimliga mått, spara & ladda, 3D, STL-export & Sågstopp)</title>
   <style>
@@ -550,11 +551,31 @@
 <footer class="site-footer">
   <div><strong>Paddelkonfigurator v10</strong> – ett verktyg för att planera grönlandspaddlar.</div>
   <div>© 2026 Andreas Nilsson · <a href="mailto:garagenisse@hotmail.com?subject=Feedback%20paddelkonfigurator%20v10">garagenisse@hotmail.com</a> · Fri att använda och dela.</div>
-  <div>Allt räknas i din webbläsare. Inga uppgifter skickas någonstans, och sparade konfigurationer ligger bara på din dator.</div>
+  <div>Allt räknas i din webbläsare. Dina mått och sparade konfigurationer skickas aldrig någonstans och ligger bara på din dator.</div>
+  <div>Anonym besöksstatistik utan cookies (<a href="https://www.goatcounter.com" rel="noopener noreferrer">GoatCounter</a>) räknar sidvisningar och hur ofta STL-, SVG- och konfigurationsfiler laddas ner.</div>
   <div>Måtten är vägledande. Kontrollera alltid mot din egen erfarenhet och prova på spillvirke innan du sågar i det riktiga ämnet.</div>
 </footer>
 
 <script>
+  // --- ANONYM BESÖKSSTATISTIK (GoatCounter) ---
+  // Laddas bara på den publicerade sidan (https), aldrig vid lokal körning från fil. Skickar inga mått eller konfigurationer.
+  (function () {
+    if (location.protocol !== 'https:') return;
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = 'https://gc.zgo.at/count.js';
+    s.setAttribute('data-goatcounter', 'https://garagenisse.goatcounter.com/count');
+    document.head.appendChild(s);
+  })();
+
+  // Räknar en händelse (endast namnet skickas). Gör inget om statistiken inte är laddad, t.ex. vid annonsblockerare.
+  function trackEvent(name) {
+    try {
+      if (window.goatcounter && typeof window.goatcounter.count === 'function') {
+        window.goatcounter.count({ path: name, title: name, event: true });
+      }
+    } catch (e) { /* statistiken får aldrig störa appen */ }
+  }
   const inputs = document.querySelectorAll('input[type="number"], select');
   inputs.forEach(el => el.addEventListener('input', updateAll));
 
@@ -1234,6 +1255,7 @@
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    trackEvent('export-stl');
   }
 
   function downloadSVG() {
@@ -1249,6 +1271,7 @@
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    trackEvent('export-svg');
   }
 
   // --- SPARA & LADDA KONFIGURATION ---
@@ -1294,6 +1317,7 @@
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
     setConfigStatus('Konfigurationen sparades.', 'ok');
+    trackEvent('save-config');
   }
 
   // Validerar hela filen innan något ändras, så en trasig fil aldrig ger halvladdat läge.
@@ -1352,6 +1376,7 @@
       try {
         applyConfigValues(parseConfig(reader.result));
         setConfigStatus(`Laddade "${file.name}".`, 'ok');
+        trackEvent('load-config');
       } catch (err) {
         setConfigStatus(`Kunde inte ladda filen: ${err.message}`, 'error');
       }
