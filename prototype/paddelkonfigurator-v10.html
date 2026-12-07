@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Sidan är helt klientbaserad: inga nätverksanrop, externa resurser, formulär eller inramning behövs -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
   <title>Grönlandspaddel Konfigurator v10 (Hjälp & guide, kontroll av orimliga mått, spara & ladda, 3D, STL-export & Sågstopp)</title>
   <style>
     :root {
@@ -123,7 +126,13 @@
     dl.glossary { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 0.86rem; margin: 0; }
     dl.glossary dt { font-weight: 700; color: #334155; }
     dl.glossary dd { margin: 0; }
-    @media print { button.info, #helpCard, .guide, .toolbar { display: none !important; } }
+    @media print { button.info, #helpCard, .guide, .toolbar, .site-footer { display: none !important; } }
+    .site-footer {
+      max-width: 1320px; margin: 20px auto 0 auto; padding: 14px 4px 4px 4px;
+      border-top: 1px solid var(--border); text-align: center;
+      font-size: 0.78rem; color: #64748b; line-height: 1.6;
+    }
+    .site-footer a { color: var(--primary); }
     .config-status.ok { color: var(--success); }
     .config-status.error { color: #b91c1c; }
     details {
@@ -220,6 +229,20 @@
       color: #0f172a;
     }
     .view-btns button:hover { background: #ffffff; }
+    .view-btns .focus-btn { background: rgba(254,243,199,0.92); }
+    .view-btns .focus-btn:hover { background: #fef3c7; }
+    .view-btns .focus-label { align-self: center; margin-left: 6px; font-size: 0.74rem; color: #cbd5e1; }
+    .fs-btn {
+      position: absolute; right: 10px; bottom: 10px; z-index: 10;
+      width: auto; margin: 0; padding: 5px 10px; font-size: 0.78rem;
+      background: rgba(255,255,255,0.9); color: #0f172a;
+    }
+    .fs-btn:hover { background: #ffffff; }
+    .canvas-box.fs {
+      position: fixed; inset: 0; z-index: 2000; margin: 0;
+      border: none; border-radius: 0; width: 100vw; height: 100vh;
+    }
+    .canvas-box.fs canvas { height: 100% !important; }
     table {
       width: 100%;
       border-collapse: collapse;
@@ -479,8 +502,15 @@
         <button type="button" onclick="setCam(0, -1.57, 1.05)">Planvy</button>
         <button type="button" onclick="setCam(0, 0, 1.05)">Sidoprofil</button>
         <button type="button" onclick="setCam(1.57, -0.15, 2.2)">Spets / Tvärsnitt</button>
+        <span class="focus-label">Fokus:</span>
+        <button type="button" class="focus-btn" onclick="focusPart('all')">Hela</button>
+        <button type="button" class="focus-btn" onclick="focusPart('loom')">Skaft</button>
+        <button type="button" class="focus-btn" onclick="focusPart('shoulder')">Skuldra</button>
+        <button type="button" class="focus-btn" onclick="focusPart('blade')">Blad</button>
+        <button type="button" class="focus-btn" onclick="focusPart('tip')">Spets</button>
       </div>
       <canvas id="canvas3d" width="900" height="320" style="width:100%; height:320px; display:block; cursor:grab;"></canvas>
+      <button type="button" class="fs-btn" id="btnFs" onclick="toggleFullscreen3D()">Fullskärm</button>
     </div>
 
     <h2>2D-ritning & Faslinjer (Halv paddel: Centrum → Spets)</h2>
@@ -516,6 +546,13 @@
     </div>
   </div>
 </div>
+
+<footer class="site-footer">
+  <div><strong>Paddelkonfigurator v10</strong> – ett verktyg för att planera grönlandspaddlar.</div>
+  <div>© 2026 Andreas Nilsson · <a href="mailto:garagenisse@hotmail.com?subject=Feedback%20paddelkonfigurator%20v10">garagenisse@hotmail.com</a> · Fri att använda och dela.</div>
+  <div>Allt räknas i din webbläsare. Inga uppgifter skickas någonstans, och sparade konfigurationer ligger bara på din dator.</div>
+  <div>Måtten är vägledande. Kontrollera alltid mot din egen erfarenhet och prova på spillvirke innan du sågar i det riktiga ämnet.</div>
+</footer>
 
 <script>
   const inputs = document.querySelectorAll('input[type="number"], select');
@@ -782,7 +819,7 @@
       </g>
     `;
 
-    const widthAttr = isExport ? `width="${totalW}mm" height="${totalH}mm"` : `width="100%" height="auto"`;
+    const widthAttr = isExport ? `width="${totalW}mm" height="${totalH}mm"` : `width="100%" style="height:auto"`;
 
     return `
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" ${widthAttr}>
@@ -818,31 +855,155 @@
   let camYaw = 0.55;
   let camPitch = -0.35;
   let camZoom = 1.0;
-  let isDragging = false;
+  let camTargetX = 0;   // vilken punkt längs paddeln (mm) som ligger i bildens mitt
+  let camPanX = 0, camPanY = 0; // flytt i bildpunkter
+  let dragMode = null;  // 'rotate' | 'pan'
   let lastX = 0, lastY = 0;
+  let camAnim = null;
+  let lastQuads = [];
+  const ZOOM_MIN = 0.4, ZOOM_MAX = 40;
 
   const canvas = document.getElementById('canvas3d');
   const ctx = canvas.getContext('2d');
 
-  canvas.addEventListener('mousedown', e => { isDragging = true; lastX = e.clientX; lastY = e.clientY; canvas.style.cursor = 'grabbing'; });
-  window.addEventListener('mouseup', () => { isDragging = false; canvas.style.cursor = 'grab'; });
+  // Musposition omräknad till canvasens egna pixlar (canvasen skalas av CSS)
+  function canvasPoint(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * (canvas.width / r.width), y: (e.clientY - r.top) * (canvas.height / r.height), k: canvas.width / r.width };
+  }
+
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('mousedown', e => {
+    camAnim = null;
+    dragMode = (e.button === 0 && !e.shiftKey) ? 'rotate' : 'pan';
+    lastX = e.clientX; lastY = e.clientY;
+    canvas.style.cursor = dragMode === 'pan' ? 'move' : 'grabbing';
+    e.preventDefault();
+  });
+  window.addEventListener('mouseup', () => { dragMode = null; canvas.style.cursor = 'grab'; });
   window.addEventListener('mousemove', e => {
-    if (!isDragging) return;
-    camYaw += (e.clientX - lastX) * 0.008;
-    camPitch += (e.clientY - lastY) * 0.008;
+    if (!dragMode) return;
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (dragMode === 'rotate') {
+      camYaw += dx * 0.008;
+      camPitch += dy * 0.008;
+    } else {
+      const k = canvasPoint(e).k;
+      camPanX += dx * k;
+      camPanY += dy * k;
+    }
     lastX = e.clientX; lastY = e.clientY;
     render3D();
   });
+  // Zoomar mot muspekaren så att det man pekar på stannar kvar under den
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    camZoom *= e.deltaY > 0 ? 0.92 : 1.08;
-    camZoom = Math.max(0.4, Math.min(4.5, camZoom));
+    camAnim = null;
+    const pt = canvasPoint(e);
+    const newZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, camZoom * (e.deltaY > 0 ? 0.9 : 1.1)));
+    const ratio = newZoom / camZoom;
+    camPanX += (pt.x - (canvas.width / 2 + camPanX)) * (1 - ratio);
+    camPanY += (pt.y - (canvas.height / 2 + camPanY)) * (1 - ratio);
+    camZoom = newZoom;
     render3D();
   }, { passive: false });
 
-  function setCam(yaw, pitch, zoom) {
-    camYaw = yaw; camPitch = pitch; camZoom = zoom;
+  // Fullskärm: riktig Fullscreen API när den finns, annars täcker vyn hela fönstret (CSS). Canvasen får samma pixelstorlek som rutan.
+  function resizeCanvas3D() {
+    const box = document.getElementById('canvasBox');
+    const fs = box.classList.contains('fs');
+    canvas.width = fs ? Math.max(300, box.clientWidth) : 900;
+    canvas.height = fs ? Math.max(200, box.clientHeight) : 320;
     render3D();
+  }
+
+  function setFullscreen3D(on) {
+    const box = document.getElementById('canvasBox');
+    box.classList.toggle('fs', on);
+    document.getElementById('btnFs').textContent = on ? 'Stäng fullskärm (Esc)' : 'Fullskärm';
+    if (on && box.requestFullscreen && !document.fullscreenElement) box.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    resizeCanvas3D();
+  }
+
+  function toggleFullscreen3D() {
+    setFullscreen3D(!document.getElementById('canvasBox').classList.contains('fs'));
+  }
+
+  document.addEventListener('fullscreenchange', () => {
+    const box = document.getElementById('canvasBox');
+    if (!document.fullscreenElement && box.classList.contains('fs')) setFullscreen3D(false);
+    else resizeCanvas3D();
+  });
+  window.addEventListener('resize', () => {
+    if (document.getElementById('canvasBox').classList.contains('fs')) resizeCanvas3D();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.getElementById('canvasBox').classList.contains('fs')) setFullscreen3D(false);
+  });
+
+  function pointInQuad(px, py, pts) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const a = pts[i], b = pts[j];
+      if ((a.py > py) !== (b.py > py) && px < ((b.px - a.px) * (py - a.py)) / (b.py - a.py) + a.px) inside = !inside;
+    }
+    return inside;
+  }
+
+  // Dubbelklick på paddeln: flytta fokus dit och zooma in. Dubbelklick bredvid: visa hela igen.
+  canvas.addEventListener('dblclick', e => {
+    const pt = canvasPoint(e);
+    for (let i = lastQuads.length - 1; i >= 0; i--) {
+      if (pointInQuad(pt.x, pt.y, lastQuads[i].pts)) {
+        animateCam({ tx: lastQuads[i].x, px: 0, py: 0, zoom: Math.min(ZOOM_MAX, Math.max(camZoom * 2.5, 3)) });
+        return;
+      }
+    }
+    animateCam({ tx: 0, px: 0, py: 0, zoom: 1 });
+  });
+
+  // Mjuk övergång till nytt kameraläge; avbryts om användaren tar över med musen
+  function animateCam(to, ms = 380) {
+    const from = { yaw: camYaw, pitch: camPitch, zoom: camZoom, tx: camTargetX, px: camPanX, py: camPanY };
+    const goal = Object.assign({}, from, to);
+    const token = {};
+    camAnim = token;
+    const t0 = performance.now();
+    const step = now => {
+      if (camAnim !== token) return;
+      const k = Math.min(1, (now - t0) / ms);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const mix = (a, b) => a + (b - a) * e;
+      camYaw = mix(from.yaw, goal.yaw);
+      camPitch = mix(from.pitch, goal.pitch);
+      camZoom = from.zoom * Math.pow(goal.zoom / from.zoom, e);
+      camTargetX = mix(from.tx, goal.tx);
+      camPanX = mix(from.px, goal.px);
+      camPanY = mix(from.py, goal.py);
+      render3D();
+      if (k < 1) requestAnimationFrame(step); else camAnim = null;
+    };
+    requestAnimationFrame(step);
+  }
+
+  function setCam(yaw, pitch, zoom) {
+    animateCam({ yaw, pitch, zoom, tx: 0, px: 0, py: 0 });
+  }
+
+  // Fokus på en del av paddeln (blad/spets på den positiva sidan), med nuvarande rotationsvinkel
+  function focusPart(part) {
+    const p = getParams();
+    const halfL = p.totalL / 2, halfLoom = p.loomL / 2, shoulderEnd = Math.min(halfL, halfLoom + Math.max(0, p.shoulderL));
+    let tx = 0, span = p.totalL;
+    switch (part) {
+      case 'loom': span = p.loomL * 1.15; break;
+      case 'shoulder': tx = (halfLoom + shoulderEnd) / 2; span = Math.max(p.shoulderL * 4, 200); break;
+      case 'blade': tx = (shoulderEnd + halfL) / 2; span = Math.max((halfL - shoulderEnd) * 1.15, 200); break;
+      case 'tip': tx = Math.max(0, halfL - 130); span = 300; break;
+    }
+    const zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, p.totalL / span));
+    animateCam({ tx, px: 0, py: 0, zoom });
   }
 
   function getOctagonRing(x, p) {
@@ -870,7 +1031,7 @@
   }
 
   function project3D(pt, scale, cx, cy) {
-    const [x, y, z] = pt;
+    const [x, y, z] = [pt[0] - camTargetX, pt[1], pt[2]];
     // Rotera runt Z (yaw)
     const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
     const x1 = x * cosY - y * sinY;
@@ -898,8 +1059,8 @@
 
     const halfL = p.totalL / 2;
     const scale = ((w * 0.82) / p.totalL) * camZoom;
-    const cx = w / 2;
-    const cy = h / 2;
+    const cx = w / 2 + camPanX;
+    const cy = h / 2 + camPanY;
 
     const slices = 90;
     const rings = [];
@@ -948,6 +1109,7 @@
         quads.push({
           pts: [pr1, pr2, pr3, pr4],
           depth: avgDepth,
+          x: (r1.x + r2.x) / 2,
           color: `rgb(${r},${g},${b})`
         });
       }
@@ -955,6 +1117,7 @@
 
     // Painter's algorithm (rita bakifrån och fram)
     quads.sort((a, b) => b.depth - a.depth);
+    lastQuads = quads;
 
     quads.forEach(q => {
       ctx.beginPath();
@@ -972,7 +1135,8 @@
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '12px sans-serif';
-    ctx.fillText('Dra för att rotera • Scrolla för att zooma • Blåtonat = under vattenlinjen', 12, h - 12);
+    ctx.fillText('Dra: rotera • Skift eller högerklick + dra: flytta • Scrolla: zooma • Dubbelklicka: fokusera', 12, h - 28);
+    ctx.fillText('Blåtonat = under vattenlinjen', 12, h - 12);
   }
 
   // --- STL EXPORT (CNC) ---
@@ -1069,6 +1233,7 @@
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function downloadSVG() {
@@ -1083,6 +1248,7 @@
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // --- SPARA & LADDA KONFIGURATION ---
@@ -1735,7 +1901,22 @@
   document.body.appendChild(helpCard);
 
   const helpAnchors = {};
-  let helpHover = null, helpFocus = null, helpPinned = null;
+  let helpHover = null, helpFocus = null, helpPinned = null, helpFocusTimer = null;
+  const HELP_FOCUS_MS = 4000;
+
+  // Kort som visas pga tangentbordsfokus försvinner av sig självt, så det inte hänger kvar när man klickat i ett fält
+  function setHelpFocus(id) {
+    clearTimeout(helpFocusTimer);
+    helpFocus = id;
+    helpFocusTimer = setTimeout(() => { helpFocus = null; updateHelp(); }, HELP_FOCUS_MS);
+    updateHelp();
+  }
+
+  function clearHelpFocus() {
+    clearTimeout(helpFocusTimer);
+    helpFocus = null;
+    updateHelp();
+  }
 
   function positionHelpCard(anchor, placement) {
     const r = anchor.getBoundingClientRect();
@@ -1795,8 +1976,8 @@
       helpPinned = helpPinned === id ? null : id;
       updateHelp();
     });
-    btn.addEventListener('focus', () => { helpFocus = id; updateHelp(); });
-    btn.addEventListener('blur', () => { helpFocus = null; updateHelp(); });
+    btn.addEventListener('focus', () => setHelpFocus(id));
+    btn.addEventListener('blur', clearHelpFocus);
     return btn;
   }
 
@@ -1809,8 +1990,9 @@
       helpAnchors[el.id] = { el: group, placement: 'side' };
       if (!groups.has(group)) groups.set(group, []);
       groups.get(group).push(el.id);
-      el.addEventListener('focus', () => { helpFocus = el.id; updateHelp(); });
-      el.addEventListener('blur', () => { helpFocus = null; updateHelp(); });
+      el.addEventListener('focus', () => setHelpFocus(el.id));
+      el.addEventListener('blur', clearHelpFocus);
+      el.addEventListener('input', clearHelpFocus);
     });
 
     groups.forEach((ids, group) => {
@@ -1844,7 +2026,7 @@
       if (helpPinned && !e.target.closest('button.info')) { helpPinned = null; updateHelp(); }
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') { helpPinned = null; helpHover = null; helpFocus = null; updateHelp(); }
+      if (e.key === 'Escape') { helpPinned = null; helpHover = null; clearHelpFocus(); }
     });
     window.addEventListener('scroll', updateHelp, true);
     window.addEventListener('resize', updateHelp);
