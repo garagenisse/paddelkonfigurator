@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grönlandspaddel Konfigurator - 3D, Vikt & 1:1 Mallgenerator</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --primary: #1b4965;
+      --accent: #d97706;
+      --text: #1e293b;
+      --border: #cbd5e1;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 960px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border: 1px solid var(--border);
+    }
+    h1 { font-size: 1.4rem; margin-top: 0; color: var(--primary); }
+    h2 { font-size: 1.05rem; margin-top: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 4px; color: var(--primary); }
+    .form-group { margin-bottom: 10px; }
+    label { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 600; }
+    label span { font-weight: 400; color: #64748b; }
+    input[type="number"], select {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.9rem;
+      box-sizing: border-box;
+      margin-top: 2px;
+      background: #fff;
+    }
+    button {
+      width: 100%;
+      padding: 10px;
+      background: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    button:hover { background: #13354a; }
+    button.secondary { background: var(--accent); }
+    button.secondary:hover { background: #b45309; }
+    button.small-btn {
+      width: auto;
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      margin-top: 0;
+      background: #334155;
+    }
+    button.small-btn:hover { background: #1e293b; }
+    .svg-wrapper {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 10px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+    }
+    .canvas-wrapper {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: radial-gradient(circle at center, #f8fafc 0%, #e2e8f0 100%);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    canvas#paddle3d {
+      display: block;
+      width: 100%;
+      height: 360px;
+      cursor: grab;
+    }
+    canvas#paddle3d:active {
+      cursor: grabbing;
+    }
+    .canvas-controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .canvas-controls > * {
+      pointer-events: auto;
+    }
+    .canvas-hint {
+      background: rgba(255,255,255,0.85);
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      color: #334155;
+      border: 1px solid var(--border);
+    }
+    .weight-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 6px;
+      padding: 12px 15px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .weight-main {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .weight-sub {
+      font-size: 0.85rem;
+      color: #475569;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: right;
+    }
+    th { background: #f1f5f9; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    .legend { font-size: 0.85rem; margin-bottom: 10px; display: flex; gap: 15px; flex-wrap: wrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 5px; }
+    .dot { width: 12px; height: 3px; display: inline-block; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- VÄNSTERPANEL: INSTÄLLNINGAR -->
+  <div class="card">
+    <h1>Paddelkonfigurator</h1>
+    <p style="font-size: 0.85rem; color: #475569;">Alla mått i millimeter (mm). Konfiguratorn beräknar hela paddeln i 3D samt halv mall från mittlinjen (0 mm).</p>
+
+    <h2>1. Träslag & Densitet</h2>
+    <div class="form-group">
+      <label>Välj träslag <span>för viktberäkning</span></label>
+      <select id="woodPreset" onchange="applyWoodPreset()">
+        <option value="370">Western Red Cedar (~370 kg/m³)</option>
+        <option value="430" selected>Gran / Sitkagran (~430 kg/m³)</option>
+        <option value="510">Furu / Kärnfuru (~510 kg/m³)</option>
+        <option value="530">Al (~530 kg/m³)</option>
+        <option value="590">Lärk (~590 kg/m³)</option>
+        <option value="680">Ask (~680 kg/m³)</option>
+        <option value="custom">Egen densitet...</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Densitet (kg/m³)</label>
+      <input type="number" id="woodDensity" value="430" step="10">
+    </div>
+
+    <h2>2. Råämne & Huvudmått</h2>
+    <div class="form-group">
+      <label>Råämnets tjocklek (mm) <span>för sågdjup</span></label>
+      <input type="number" id="blankThickness" value="36" step="1">
+    </div>
+    <div class="form-group">
+      <label>Totallängd (mm)</label>
+      <input type="number" id="totalLength" value="2200" step="10">
+    </div>
+    <div class="form-group">
+      <label>Skaftlängd / Loom (mm)</label>
+      <input type="number" id="loomLength" value="500" step="10">
+    </div>
+    <div class="form-group">
+      <label>Skulderlängd (mm) <span>0 = skulderlös</span></label>
+      <input type="number" id="shoulderLength" value="60" step="5">
+    </div>
+
+    <h2>3. Breddprofil (Tapered blad)</h2>
+    <div class="form-group">
+      <label>Skaftbredd (mm)</label>
+      <input type="number" id="loomWidth" value="34" step="1">
+    </div>
+    <div class="form-group">
+      <label>Bladbredd vid rot (mm) <span>efter skuldra</span></label>
+      <input type="number" id="rootWidth" value="56" step="1">
+    </div>
+    <div class="form-group">
+      <label>Max bladbredd vid spets (mm)</label>
+      <input type="number" id="bladeWidth" value="85" step="1">
+    </div>
+    <div class="form-group">
+      <label>Spetsradie / Avrundning (mm)</label>
+      <input type="number" id="tipRadius" value="25" step="5">
+    </div>
+
+    <h2>4. Tjocklek & Fasning (8-kant)</h2>
+    <div class="form-group">
+      <label>Skafttjocklek (mm)</label>
+      <input type="number" id="loomThickness" value="28" step="1">
+    </div>
+    <div class="form-group">
+      <label>Tjocklek vid bladrot (efter skuldra)</label>
+      <input type="number" id="rootThickness" value="16" step="0.5">
+    </div>
+    <div class="form-group">
+      <label>Tjocklek vid bladspets (mm)</label>
+      <input type="number" id="tipThickness" value="6" step="0.5">
+    </div>
+    <div class="form-group">
+      <label>Kanttjocklek före rundning (mm)</label>
+      <input type="number" id="edgeThickness" value="3.5" step="0.5">
+    </div>
+    <div class="form-group">
+      <label>Ryggåsens bredd vid rot / spets (mm)</label>
+      <div style="display:flex; gap:5px;">
+        <input type="number" id="ridgeRoot" value="12" step="1" title="Vid rot">
+        <input type="number" id="ridgeTip" value="4" step="1" title="Vid spets">
+      </div>
+    </div>
+
+    <h2>5. Stationer</h2>
+    <div class="form-group">
+      <label>Stationsintervall (mm)</label>
+      <input type="number" id="stationStep" value="50" step="10">
+    </div>
+
+    <button onclick="downloadSVG()">Ladda ner 1:1 SVG-mall (Halv paddel)</button>
+    <button class="secondary" onclick="window.print()">Skriv ut tabell & översikt</button>
+  </div>
+
+  <!-- HÖGERPANEL: 3D, VIKT, RITNING & TABELL -->
+  <div class="card">
+    <div class="weight-box">
+      <div>
+        <div class="weight-sub">Estimerad totalvikt (färdig 8-kantig paddel)</div>
+        <div class="weight-main" id="weightDisplay">-- g</div>
+      </div>
+      <div style="text-align: right;">
+        <div class="weight-sub">Trävolym: <strong id="volumeDisplay">-- cm³</strong></div>
+        <div class="weight-sub" id="weightRangeDisplay">Spann (±10% fuktkvot/årsringar): -- g</div>
+      </div>
+    </div>
+
+    <h2>Interaktiv 3D-vy (Hela paddeln med 8-kantig fasning)</h2>
+    <div class="canvas-wrapper">
+      <div class="canvas-controls">
+        <span class="canvas-hint">Dra med musen/fingret för att rotera • Scrolla/nyp för att zooma</span>
+        <div style="display:flex; gap:6px;">
+          <button class="small-btn" onclick="setCameraPreset('iso')">3D-vy</button>
+          <button class="small-btn" onclick="setCameraPreset('top')">Planvy</button>
+          <button class="small-btn" onclick="setCameraPreset('side')">Profil</button>
+          <button class="small-btn" onclick="setCameraPreset('tip')">Spets/Tvärsnitt</button>
+        </div>
+      </div>
+      <canvas id="paddle3d"></canvas>
+    </div>
+
+    <h2>Ritning & Faslinjer (Halv paddel: Centrum → Spets)</h2>
+    <div class="legend">
+      <span><i class="dot" style="background:#0f172a;"></i> Ytterkontur</span>
+      <span><i class="dot" style="background:#d97706;"></i> Faslinje (8-kant)</span>
+      <span><i class="dot" style="background:#3b82f6;"></i> Sågstationer</span>
+    </div>
+
+    <div class="svg-wrapper" id="previewContainer"></div>
+
+    <h2>Stationstabell: Sågdjup & Fasningsmått</h2>
+    <p style="font-size: 0.85rem; color: #475569;">
+      <strong>Sågdjup/sida:</strong> Hur djupt du sågar från råämnets ovansida och undersida för att nå rätt tjocklek.<br>
+      <strong>Fas ovansida:</strong> Mått från bladets ytterkant in mot ryggåsen. <strong>Fas kant:</strong> Mått från ovansida ned på bladkanten.
+    </p>
+    <div style="overflow-x:auto;">
+      <table id="stationTable">
+        <thead>
+          <tr>
+            <th>Station (från mitt)</th>
+            <th>Zon</th>
+            <th>Bredd (W)</th>
+            <th>Tjocklek (T)</th>
+            <th>Sågdjup / sida</th>
+            <th>Fas ovansida (in från kant)</th>
+            <th>Fas kant (ned från topp)</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const inputs = document.querySelectorAll('input');
+  inputs.forEach(input => input.addEventListener('input', () => {
+    if (input.id === 'woodDensity') {
+      document.getElementById('woodPreset').value = 'custom';
+    }
+    updateAll();
+  }));
+
+  function applyWoodPreset() {
+    const preset = document.getElementById('woodPreset').value;
+    if (preset !== 'custom') {
+      document.getElementById('woodDensity').value = preset;
+      updateAll();
+    }
+  }
+
+  function getParams() {
+    return {
+      density: parseFloat(document.getElementById('woodDensity').value) || 430,
+      blankT: parseFloat(document.getElementById('blankThickness').value) || 36,
+      totalL: parseFloat(document.getElementById('totalLength').value) || 2200,
+      loomL: parseFloat(document.getElementById('loomLength').value) || 500,
+      shoulderL: parseFloat(document.getElementById('shoulderLength').value) || 60,
+      loomW: parseFloat(document.getElementById('loomWidth').value) || 34,
+      rootW: parseFloat(document.getElementById('rootWidth').value) || 56,
+      bladeW: parseFloat(document.getElementById('bladeWidth').value) || 85,
+      tipR: parseFloat(document.getElementById('tipRadius').value) || 25,
+      loomT: parseFloat(document.getElementById('loomThickness').value) || 28,
+      rootT: parseFloat(document.getElementById('rootThickness').value) || 16,
+      tipT: parseFloat(document.getElementById('tipThickness').value) || 6,
+      edgeT: parseFloat(document.getElementById('edgeThickness').value) || 3.5,
+      ridgeRoot: parseFloat(document.getElementById('ridgeRoot').value) || 12,
+      ridgeTip: parseFloat(document.getElementById('ridgeTip').value) || 4,
+      step: parseFloat(document.getElementById('stationStep').value) || 50
+    };
+  }
+
+  function smoothstep(edge0, edge1, x) {
+    if (edge1 <= edge0) return 1;
+    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+    return t * t * (3 - 2 * t);
+  }
+
+  function getGeometryAt(x, p) {
+    const halfL = p.totalL / 2;
+    const halfLoom = p.loomL / 2;
+    const shoulderEnd = halfLoom + p.shoulderL;
+    const bladeLen = Math.max(1, halfL - shoulderEnd);
+
+    let zone = "Skaft";
+    let w = p.loomW;
+    let t = p.loomT;
+    let ridgeW = p.loomW * 0.45;
+
+    if (x <= halfLoom) {
+      zone = "Skaft";
+    } else if (x <= shoulderEnd && p.shoulderL > 0) {
+      zone = "Skuldra";
+      const s = smoothstep(halfLoom, shoulderEnd, x);
+      w = p.loomW + (p.rootW - p.loomW) * s;
+      t = p.loomT + (p.rootT - p.loomT) * s;
+      ridgeW = (p.loomW * 0.45) * (1 - s) + p.ridgeRoot * s;
+    } else {
+      zone = "Blad";
+      const u = Math.max(0, Math.min(1, (x - shoulderEnd) / bladeLen));
+      const linearW = p.rootW + (p.bladeW - p.rootW) * u;
+      w = linearW;
+
+      const distFromTip = halfL - x;
+      if (distFromTip < p.tipR && p.tipR > 0) {
+        const dy = p.tipR - distFromTip;
+        const chordReduction = p.tipR - Math.sqrt(Math.max(0, p.tipR * p.tipR - dy * dy));
+        w = Math.max(6, linearW - 2 * chordReduction);
+      }
+
+      t = p.rootT + (p.tipT - p.rootT) * u;
+      ridgeW = p.ridgeRoot + (p.ridgeTip - p.ridgeRoot) * u;
+    }
+
+    ridgeW = Math.min(ridgeW, w);
+    const effectiveEdgeT = Math.min(t, p.edgeT);
+
+    const sawDepth = Math.max(0, (p.blankT - t) / 2);
+    const bevelTopInset = Math.max(0, (w - ridgeW) / 2);
+    const bevelEdgeDrop = Math.max(0, (t - effectiveEdgeT) / 2);
+
+    const crossSectionArea = (w * t) - 2 * bevelTopInset * bevelEdgeDrop;
+
+    return {
+      x, zone, w, t, sawDepth, ridgeW,
+      effectiveEdgeT, bevelTopInset, bevelEdgeDrop, crossSectionArea
+    };
+  }
+
+  function calculateVolumeAndWeight(p) {
+    const halfL = p.totalL / 2;
+    const dx = 1;
+    let halfVolumeMm3 = 0;
+
+    for (let x = 0; x < halfL; x += dx) {
+      const stepLen = Math.min(dx, halfL - x);
+      const g1 = getGeometryAt(x, p);
+      const g2 = getGeometryAt(x + stepLen, p);
+      const avgArea = (g1.crossSectionArea + g2.crossSectionArea) / 2;
+      halfVolumeMm3 += avgArea * stepLen;
+    }
+
+    const totalVolumeCm3 = (halfVolumeMm3 * 2) / 1000;
+    const totalVolumeM3 = totalVolumeCm3 / 1000000;
+    const weightGrams = totalVolumeM3 * p.density * 1000;
+
+    document.getElementById('volumeDisplay').textContent = `${totalVolumeCm3.toFixed(0)} cm³`;
+    document.getElementById('weightDisplay').textContent = `${Math.round(weightGrams)} g`;
+    document.getElementById('weightRangeDisplay').textContent =
+      `Spann (±10%): ${Math.round(weightGrams * 0.9)} – ${Math.round(weightGrams * 1.1)} g`;
+  }
+
+  function generateSVGString(p, isExport = false) {
+    const halfL = p.totalL / 2;
+    const margin = 30;
+    const topViewY = 80;
+    const sideViewY = 230;
+    const totalW = halfL + margin * 2;
+    const totalH = 330;
+
+    const pts = [];
+    const resolution = 2;
+    for (let x = 0; x <= halfL; x += resolution) {
+      pts.push(getGeometryAt(x, p));
+    }
+    if (pts[pts.length - 1].x < halfL) {
+      pts.push(getGeometryAt(halfL, p));
+    }
+
+    let topOutline = `M ${margin} ${topViewY - pts[0].w / 2} `;
+    pts.forEach(pt => { topOutline += `L ${margin + pt.x} ${topViewY - pt.w / 2} `; });
+    for (let i = pts.length - 1; i >= 0; i--) {
+      topOutline += `L ${margin + pts[i].x} ${topViewY + pts[i].w / 2} `;
+    }
+    topOutline += "Z";
+
+    let ridgeUpper = `M ${margin} ${topViewY - pts[0].ridgeW / 2} `;
+    let ridgeLower = `M ${margin} ${topViewY + pts[0].ridgeW / 2} `;
+    pts.forEach(pt => {
+      ridgeUpper += `L ${margin + pt.x} ${topViewY - pt.ridgeW / 2} `;
+      ridgeLower += `L ${margin + pt.x} ${topViewY + pt.ridgeW / 2} `;
+    });
+
+    let sideOutline = `M ${margin} ${sideViewY - pts[0].t / 2} `;
+    pts.forEach(pt => { sideOutline += `L ${margin + pt.x} ${sideViewY - pt.t / 2} `; });
+    for (let i = pts.length - 1; i >= 0; i--) {
+      sideOutline += `L ${margin + pts[i].x} ${sideViewY + pts[i].t / 2} `;
+    }
+    sideOutline += "Z";
+
+    let edgeUpper = `M ${margin} ${sideViewY - pts[0].effectiveEdgeT / 2} `;
+    let edgeLower = `M ${margin} ${sideViewY + pts[0].effectiveEdgeT / 2} `;
+    pts.forEach(pt => {
+      edgeUpper += `L ${margin + pt.x} ${sideViewY - pt.effectiveEdgeT / 2} `;
+      edgeLower += `L ${margin + pt.x} ${sideViewY + pt.effectiveEdgeT / 2} `;
+    });
+
+    const blankRect = `<rect x="${margin}" y="${sideViewY - p.blankT / 2}" width="${halfL}" height="${p.blankT}" fill="none" stroke="#94a3b8" stroke-dasharray="4,4" stroke-width="0.8"/>`;
+
+    let stationLines = "";
+    for (let x = 0; x <= halfL; x += p.step) {
+      const sx = margin + x;
+      stationLines += `
+        <line x1="${sx}" y1="${topViewY - p.bladeW/2 - 10}" x2="${sx}" y2="${sideViewY + p.blankT/2 + 15}" stroke="#3b82f6" stroke-width="0.6" stroke-dasharray="2,2"/>
+        <text x="${sx}" y="${sideViewY + p.blankT/2 + 26}" font-size="8" fill="#3b82f6" text-anchor="middle" font-family="sans-serif">${x}</text>
+      `;
+    }
+
+    const calBox = `
+      <g transform="translate(${totalW - 130}, 15)">
+        <rect x="0" y="0" width="100" height="50" fill="none" stroke="#0f172a" stroke-width="1"/>
+        <text x="50" y="22" font-size="9" text-anchor="middle" font-family="sans-serif" font-weight="bold">SKALTEST: 100 x 50 mm</text>
+        <text x="50" y="35" font-size="8" text-anchor="middle" font-family="sans-serif">Kontrollmät före sågning</text>
+      </g>
+    `;
+
+    const widthAttr = isExport ? `width="${totalW}mm" height="${totalH}mm"` : `width="100%" height="auto"`;
+
+    return `
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${totalH}" ${widthAttr}>
+        <rect width="100%" height="100%" fill="#ffffff"/>
+        ${calBox}
+        <text x="${margin}" y="25" font-size="12" font-weight="bold" font-family="sans-serif" fill="#0f172a">
+          GRÖNLANDSPADDEL (HALV MALL: ${p.totalL} mm total / ${p.loomL} mm skaft / ${p.rootW}→${p.bladeW} mm blad)
+        </text>
+        <text x="${margin}" y="42" font-size="9" font-family="sans-serif" fill="#475569">
+          1. PLANVY (Ovansida): Klistra på ämnet. Orange linjer = fasgräns för ryggås.
+        </text>
+
+        ${stationLines}
+
+        <line x1="${margin - 10}" y1="${topViewY}" x2="${margin + halfL + 10}" y2="${topViewY}" stroke="#cbd5e1" stroke-width="0.8"/>
+        <path d="${topOutline}" fill="none" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="${ridgeUpper}" fill="none" stroke="#d97706" stroke-width="1"/>
+        <path d="${ridgeLower}" fill="none" stroke="#d97706" stroke-width="1"/>
+
+        <text x="${margin}" y="${sideViewY - p.blankT/2 - 12}" font-size="9" font-family="sans-serif" fill="#475569">
+          2. SIDOPROFIL: Streckad ram = råämne (${p.blankT} mm). Orange linjer = kantfas (${p.edgeT} mm).
+        </text>
+        ${blankRect}
+        <line x1="${margin - 10}" y1="${sideViewY}" x2="${margin + halfL + 10}" y2="${sideViewY}" stroke="#cbd5e1" stroke-width="0.8"/>
+        <path d="${sideOutline}" fill="none" stroke="#0f172a" stroke-width="1.2"/>
+        <path d="${edgeUpper}" fill="none" stroke="#d97706" stroke-width="1"/>
+        <path d="${edgeLower}" fill="none" stroke="#d97706" stroke-width="1"/>
+      </svg>
+    `;
+  }
+
+  /* =========================================================
+     3D-MOTOR (Ren HTML5 Canvas 3D med ljussättning & kamera)
+     ========================================================= */
+  const canvas3d = document.getElementById('paddle3d');
+  const ctx3d = canvas3d.getContext('2d');
+
+  let cam = {
+    yaw: -0.45,
+    pitch: 0.42,
+    zoom: 1.0
+  };
+  let isDragging = false;
+  let lastMouse = { x: 0, y: 0 };
+  let lastTouchDist = null;
+
+  function setCameraPreset(preset) {
+    if (preset === 'iso') { cam.yaw = -0.45; cam.pitch = 0.42; cam.zoom = 1.0; }
+    if (preset === 'top') { cam.yaw = 0; cam.pitch = Math.PI / 2 - 0.01; cam.zoom = 1.0; }
+    if (preset === 'side') { cam.yaw = 0; cam.pitch = 0.02; cam.zoom = 1.0; }
+    if (preset === 'tip') { cam.yaw = Math.PI / 2 - 0.12; cam.pitch = 0.25; cam.zoom = 1.4; }
+    render3D(getParams());
+  }
+
+  canvas3d.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    lastMouse = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('mouseup', () => { isDragging = false; });
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const dx = e.clientX - lastMouse.x;
+    const dy = e.clientY - lastMouse.y;
+    lastMouse = { x: e.clientX, y: e.clientY };
+    cam.yaw += dx * 0.008;
+    cam.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, cam.pitch + dy * 0.008));
+    render3D(getParams());
+  });
+  canvas3d.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY > 0 ? 0.92 : 1.08;
+    cam.zoom = Math.max(0.35, Math.min(4.5, cam.zoom * factor));
+    render3D(getParams());
+  }, { passive: false });
+
+  // Touch-stöd för mobil/platta
+  canvas3d.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      isDragging = true;
+      lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    } else if (e.touches.length === 2) {
+      isDragging = false;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      lastTouchDist = Math.hypot(dx, dy);
+    }
+  }, { passive: false });
+
+  canvas3d.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 1 && isDragging) {
+      const dx = e.touches[0].clientX - lastMouse.x;
+      const dy = e.touches[0].clientY - lastMouse.y;
+      lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      cam.yaw += dx * 0.01;
+      cam.pitch = Math.max(-Math.PI / 2 + 0.02, Math.min(Math.PI / 2 - 0.02, cam.pitch + dy * 0.01));
+      render3D(getParams());
+    } else if (e.touches.length === 2 && lastTouchDist) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      cam.zoom = Math.max(0.35, Math.min(4.5, cam.zoom * (dist / lastTouchDist)));
+      lastTouchDist = dist;
+      render3D(getParams());
+    }
+  }, { passive: false });
+
+  canvas3d.addEventListener('touchend', () => {
+    isDragging = false;
+    lastTouchDist = null;
+  });
+
+  function getWoodBaseRGB(density) {
+    if (density <= 390) return [176, 108, 73];   // Western Red Cedar (rödbrun)
+    if (density <= 470) return [226, 194, 144];  // Gran (ljus gyllene)
+    if (density <= 520) return [214, 169, 114];  // Furu (varm gulbrun)
+    if (density <= 560) return [205, 152, 118];  // Al (varm rödaktig)
+    if (density <= 630) return [196, 134, 86];   // Lärk (gyllenbrun)
+    return [218, 200, 168];                      // Ask (ljus beige/grågul)
+  }
+
+  function projectPoint(pt, cosY, sinY, cosP, sinP, scale, cx, cy) {
+    // Rotera runt Z-axel (yaw)
+    const x1 = pt.x * cosY - pt.y * sinY;
+    const y1 = pt.x * sinY + pt.y * cosY;
+    const z1 = pt.z;
+
+    // Rotera runt X-axel (pitch)
+    const y2 = y1 * cosP - z1 * sinP;
+    const z2 = y1 * sinP + z1 * cosP;
+
+    // Perspektivprojektion
+    const fov = 2600;
+    const dist = fov + y2;
+    const factor = (fov / Math.max(300, dist)) * scale;
+
+    return {
+      sx: cx + x1 * factor,
+      sy: cy - z2 * factor,
+      depth: y2
+    };
+  }
+
+  function render3D(p) {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas3d.getBoundingClientRect();
+    if (rect.width === 0) return;
+    canvas3d.width = rect.width * dpr;
+    canvas3d.height = rect.height * dpr;
+    ctx3d.scale(dpr, dpr);
+
+    const W = rect.width;
+    const H = rect.height;
+    ctx3d.clearRect(0, 0, W, H);
+
+    const halfL = p.totalL / 2;
+    const halfLoom = p.loomL / 2;
+    const shoulderEnd = halfLoom + p.shoulderL;
+
+    // Samla X-stationer längs hela paddeln (-halfL till +halfL)
+    const xsSet = new Set([-halfL, -shoulderEnd, -halfLoom, 0, halfLoom, shoulderEnd, halfL]);
+    const step3D = 25;
+    for (let x = -halfL; x <= halfL; x += step3D) {
+      xsSet.add(Math.round(x));
+    }
+    // Finare upplösning nära spetsarna för mjuk avrundning
+    for (let d = 0; d <= p.tipR + 10; d += 4) {
+      if (halfL - d > 0) {
+        xsSet.add(halfL - d);
+        xsSet.add(-(halfL - d));
+      }
+    }
+    const xs = Array.from(xsSet).filter(x => x >= -halfL && x <= halfL).sort((a, b) => a - b);
+
+    // Skapa 8-kantiga tvärsnittsringar för varje X-station
+    const rings = xs.map(x => {
+      const g = getGeometryAt(Math.abs(x), p);
+      const hr = g.ridgeW / 2;
+      const hw = g.w / 2;
+      const ht = g.t / 2;
+      const he = g.effectiveEdgeT / 2;
+
+      // 8 hörn medsols sett från spetsen:
+      // 0: Topp-höger rygg, 1: Övre-höger kant, 2: Nedre-höger kant, 3: Botten-höger rygg,
+      // 4: Botten-vänster rygg, 5: Nedre-vänster kant, 6: Övre-vänster kant, 7: Topp-vänster rygg
+      return [
+        { x, y:  hr, z:  ht },
+        { x, y:  hw, z:  he },
+        { x, y:  hw, z: -he },
+        { x, y:  hr, z: -ht },
+        { x, y: -hr, z: -ht },
+        { x, y: -hw, z: -he },
+        { x, y: -hw, z:  he },
+        { x, y: -hr, z:  ht }
+      ];
+    });
+
+    const cosY = Math.cos(cam.yaw);
+    const sinY = Math.sin(cam.yaw);
+    const cosP = Math.cos(cam.pitch);
+    const sinP = Math.sin(cam.pitch);
+    const baseScale = ((W * 0.85) / p.totalL) * cam.zoom;
+    const cx = W / 2;
+    const cy = H / 2 + 10;
+
+    const projRings = rings.map(ring =>
+      ring.map(pt => projectPoint(pt, cosY, sinY, cosP, sinP, baseScale, cx, cy))
+    );
+
+    const baseRGB = getWoodBaseRGB(p.density);
+    const lightDir = { x: -0.35, y: -0.5, z: 0.79 }; // Ljus uppifrån framifrån-vänster
+
+    const faces = [];
+
+    // Bygg alla ytor mellan station i och i+1
+    for (let i = 0; i < rings.length - 1; i++) {
+      const rA = rings[i];
+      const rB = rings[i + 1];
+      const pA = projRings[i];
+      const pB = projRings[i + 1];
+
+      for (let k = 0; k < 8; k++) {
+        const nextK = (k + 1) % 8;
+
+        // 3D-punkter för ytnormal (ljusberäkning)
+        const v0 = rA[k];
+        const v1 = rB[k];
+        const v2 = rB[nextK];
+
+        const ux = v1.x - v0.x, uy = v1.y - v0.y, uz = v1.z - v0.z;
+        const vx = v2.x - v0.x, vy = v2.y - v0.y, vz = v2.z - v0.z;
+
+        // Kryssprodukt (utåtriktad normal)
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        const diff = Math.max(0, nx * lightDir.x + ny * lightDir.y + nz * lightDir.z);
+        const shade = 0.48 + 0.52 * diff;
+
+        const avgDepth = (pA[k].depth + pB[k].depth + pB[nextK].depth + pA[nextK].depth) / 4;
+
+        faces.push({
+          pts: [pA[k], pB[k], pB[nextK], pA[nextK]],
+          depth: avgDepth,
+          shade: shade,
+          isBevel: (k === 0 || k === 2 || k === 4 || k === 6) // Själva 45-gradersfaserna
+        });
+      }
+    }
+
+    // Ändlock (spetsarna)
+    [0, rings.length - 1].forEach((idx, sideIdx) => {
+      const pRing = projRings[idx];
+      const avgDepth = pRing.reduce((acc, pt) => acc + pt.depth, 0) / 8;
+      faces.push({
+        pts: pRing,
+        depth: avgDepth,
+        shade: sideIdx === 0 ? 0.55 : 0.75,
+        isBevel: false
+      });
+    });
+
+    // Painter's Algorithm: sortera längst bort först
+    faces.sort((a, b) => b.depth - a.depth);
+
+    // Rita ytorna
+    faces.forEach(f => {
+      ctx3d.beginPath();
+      ctx3d.moveTo(f.pts[0].sx, f.pts[0].sy);
+      for (let i = 1; i < f.pts.length; i++) {
+        ctx3d.lineTo(f.pts[i].sx, f.pts[i].sy);
+      }
+      ctx3d.closePath();
+
+      // Ge faserna en diskret nyansskillnad så de syns tydligt i 3D
+      const bevelTint = f.isBevel ? 0.94 : 1.0;
+      const r = Math.min(255, Math.round(baseRGB[0] * f.shade * bevelTint));
+      const g = Math.min(255, Math.round(baseRGB[1] * f.shade * bevelTint));
+      const b = Math.min(255, Math.round(baseRGB[2] * f.shade * bevelTint));
+
+      ctx3d.fillStyle = `rgb(${r},${g},${b})`;
+      ctx3d.fill();
+
+      // Tunn kantlinje så alla 8 fasetter framträder skarpt
+      ctx3d.strokeStyle = `rgba(60, 40, 20, 0.22)`;
+      ctx3d.lineWidth = 0.6;
+      ctx3d.stroke();
+    });
+
+    // Rita mittlinje-markering (centrum) som orienteringshjälp
+    const cTop = projectPoint({ x: 0, y: 0, z: p.loomT / 2 + 6 }, cosY, sinY, cosP, sinP, baseScale, cx, cy);
+    const cBot = projectPoint({ x: 0, y: 0, z: -p.loomT / 2 - 6 }, cosY, sinY, cosP, sinP, baseScale, cx, cy);
+    ctx3d.beginPath();
+    ctx3d.moveTo(cTop.sx, cTop.sy);
+    ctx3d.lineTo(cBot.sx, cBot.sy);
+    ctx3d.strokeStyle = "rgba(217, 119, 6, 0.75)";
+    ctx3d.setLineDash([3, 3]);
+    ctx3d.lineWidth = 1.2;
+    ctx3d.stroke();
+    ctx3d.setLineDash([]);
+  }
+
+  function updateAll() {
+    const p = getParams();
+    calculateVolumeAndWeight(p);
+    render3D(p);
+    document.getElementById('previewContainer').innerHTML = generateSVGString(p, false);
+
+    const tbody = document.querySelector('#stationTable tbody');
+    tbody.innerHTML = '';
+    const halfL = p.totalL / 2;
+
+    const stations = new Set([0, p.loomL / 2, (p.loomL / 2) + p.shoulderL, halfL]);
+    for (let x = 0; x <= halfL; x += p.step) {
+      stations.add(x);
+    }
+    const sortedStations = Array.from(stations).filter(x => x <= halfL).sort((a, b) => a - b);
+
+    sortedStations.forEach(x => {
+      const g = getGeometryAt(x, p);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><strong>${g.x.toFixed(0)} mm</strong></td>
+        <td>${g.zone}</td>
+        <td>${g.w.toFixed(1)} mm</td>
+        <td>${g.t.toFixed(1)} mm</td>
+        <td style="background:#fef3c7; font-weight:bold;">${g.sawDepth.toFixed(1)} mm</td>
+        <td>${g.bevelTopInset.toFixed(1)} mm</td>
+        <td>${g.bevelEdgeDrop.toFixed(1)} mm</td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function downloadSVG() {
+    const p = getParams();
+    const svgContent = generateSVGString(p, true);
+    const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `gronlandspaddel_${p.totalL}mm_mall.svg`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  window.addEventListener('resize', () => render3D(getParams()));
+  updateAll();
+</script>
+</body>
+</html>
