@@ -88,6 +88,12 @@
     td.neg { color: #b91c1c; font-weight: 700; }
     .table-note { display: none; font-size: 0.82rem; color: #b91c1c; font-weight: 600; margin: 0 0 8px 0; }
     .table-note.visible { display: block; }
+    /* Synlig varning om det inbyggda självtestet (facit för standardvärden) misslyckas */
+    .self-test-banner {
+      display: none; background: #991b1b; color: #fff; padding: 10px 18px;
+      font-size: 0.85rem; font-weight: 600; text-align: center;
+    }
+    .self-test-banner.visible { display: block; }
     .config-status { font-size: 0.8rem; margin-top: 8px; min-height: 1.1em; }
 
     /* Hjälp: ⓘ vid fält, kort med minibild, guide */
@@ -264,6 +270,7 @@
 </head>
 <body>
 
+<div id="selfTestBanner" class="self-test-banner"></div>
 <div class="container">
   <!-- VÄNSTERPANEL -->
   <div class="card" id="leftPanel">
@@ -540,6 +547,8 @@
             <th>Sågstopp Tjocklek (Upp/Ner)</th>
             <th>Fas ovansida (in)</th>
             <th>Fas kant (ned)</th>
+            <th>Ryggås från mitt</th>
+            <th>Fasstopp från mitt (kant)</th>
           </tr>
         </thead>
         <tbody></tbody>
@@ -1631,7 +1640,7 @@
     if (v.fatal) {
       document.getElementById('previewContainer').innerHTML =
         '<div class="placeholder-note">Ritningen visas när de markerade måtten är rättade.</div>';
-      tbody.innerHTML = '<tr><td colspan="8" class="placeholder-note">Tabellen visas när de markerade måtten är rättade.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" class="placeholder-note">Tabellen visas när de markerade måtten är rättade.</td></tr>';
       return;
     }
 
@@ -1661,6 +1670,8 @@
         ${cell(g.rawSawT)}
         ${cell(g.rawTopInset)}
         ${cell(g.rawEdgeDrop)}
+        ${cell(g.ridgeW / 2)}
+        ${cell(g.edgeT / 2)}
       `;
       tbody.appendChild(tr);
     });
@@ -1756,6 +1767,14 @@
       case 't': over = miniArrow(186, 25, 186, 65); break;
       case 'ridge': over = miniArrow(82, 10, 118, 10) + seg(82, 25, 118, 25) + seg(82, 65, 118, 65); break;
       case 'edge': over = miniArrow(158, 39, 158, 51) + seg(145, 39, 145, 51) + seg(55, 39, 55, 51); break;
+      case 'ridgeMid':
+        over = `<line x1="100" y1="16" x2="100" y2="74" stroke="${MINI.hl}" stroke-width="1" stroke-dasharray="2,2"/>` +
+          seg(82, 25, 118, 25) + seg(82, 65, 118, 65) + miniArrow(100, 10, 118, 10) + miniText(100, 80, 'mitt', 'middle');
+        break;
+      case 'edgeMid':
+        over = `<line x1="35" y1="45" x2="165" y2="45" stroke="${MINI.hl}" stroke-width="1" stroke-dasharray="2,2"/>` +
+          seg(145, 39, 145, 51) + seg(55, 39, 55, 51) + miniArrow(158, 45, 158, 39) + miniText(20, 48, 'mitt', 'start');
+        break;
       case 'sawW':
         region = `<rect x="30" y="15" width="25" height="60" fill="${MINI.hlFill}"/><rect x="145" y="15" width="25" height="60" fill="${MINI.hlFill}"/>`;
         over = miniArrow(30, 45, 55, 45) + miniArrow(145, 45, 170, 45);
@@ -1857,7 +1876,9 @@
     'th:sawW': { title: 'Sågstopp bredd', pic: 'section', hl: 'sawW', text: 'Hur djupt du sågar in från råämnets fram- och baksida. Samma mått på båda sidor.' },
     'th:sawT': { title: 'Sågstopp tjocklek', pic: 'section', hl: 'sawT', text: 'Hur djupt du sågar in från råämnets ovan- och undersida. Samma mått på båda sidor.' },
     'th:bevelTop': { title: 'Fas ovansida (in)', pic: 'section', hl: 'bevelTop', text: 'Hur långt in från sidan fasen börjar på ovansidan, där den möter ryggåsen.' },
-    'th:bevelEdge': { title: 'Fas kant (ned)', pic: 'section', hl: 'bevelEdge', text: 'Hur långt ner på kanten fasen slutar, mätt från ovansidan.' }
+    'th:bevelEdge': { title: 'Fas kant (ned)', pic: 'section', hl: 'bevelEdge', text: 'Hur långt ner på kanten fasen slutar, mätt från ovansidan.' },
+    'th:ridgeMid': { title: 'Ryggås från mitt', pic: 'section', hl: 'ridgeMid', text: 'Halva ryggåsens bredd (bilden visar hela ryggåsen, måttet är från mittlinjen till ena kanten av den). Mätt från mittlinjen i stället för från sidan – oberoende av hur exakt bredden sågades. Snörslå eller dela den uppmätta bredden på två och märk ut detta mått innan du fasar.' },
+    'th:edgeMid': { title: 'Fasstopp från mitt (kant)', pic: 'section', hl: 'edgeMid', text: 'Halv kanttjocklek (bilden visar hela kantens tjocklek, måttet är från mittlinjen till ena sidan av den). Mätt från mittlinjen (upp/ner) i stället för från ovansidan – oberoende av hur exakt tjockleken sågades.' }
   };
 
   // Skuggning i 2D-ritningen när man pekar på en parameter. Koordinater i mm längs paddeln.
@@ -2037,7 +2058,7 @@
       group.addEventListener('mouseleave', () => { helpHover = null; updateHelp(); });
     });
 
-    const thKeys = ['th:station', 'th:zone', 'th:w', 'th:t', 'th:sawW', 'th:sawT', 'th:bevelTop', 'th:bevelEdge'];
+    const thKeys = ['th:station', 'th:zone', 'th:w', 'th:t', 'th:sawW', 'th:sawT', 'th:bevelTop', 'th:bevelEdge', 'th:ridgeMid', 'th:edgeMid'];
     document.querySelectorAll('#stationTable thead th').forEach((th, i) => {
       const id = thKeys[i];
       if (!id) return;
@@ -2066,8 +2087,70 @@
     g.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  // --- SJÄLVTEST (regressionsskydd) ---
+  // Facit: sågtabellens värden för SAMTLIGA stationer vid standardvärdena (steg 100 mm, delsnitt 2), avrundat till 2 decimaler.
+  // Rad: [x, Bredd(W), Tjocklek(T), Sågstopp bredd, Sågstopp tjocklek, Fas ovansida, Fas kant, Ryggås från mitt, Fasstopp från mitt]
+  // Regenerera ENDAST vid en AVSIKTLIG ändring av standardvärden eller geometriformler – annars är detta en regression som ska rättas, inte ett facit som ska uppdateras.
+  const SELF_TEST_GOLDEN = [
+    [0, 34, 28, 27, 4, 9.35, 7.7, 7.65, 6.3],
+    [100, 34, 28, 27, 4, 9.35, 7.7, 7.65, 6.3],
+    [200, 34, 28, 27, 4, 9.35, 7.7, 7.65, 6.3],
+    [250, 34, 28, 27, 4, 9.35, 7.7, 7.65, 6.3],
+    [280, 45, 22, 21.5, 7, 15.68, 6.98, 6.83, 4.03],
+    [310, 56, 16, 16, 10, 22, 6.25, 6, 1.75],
+    [410, 59.54, 14.73, 14.23, 10.63, 24.28, 5.62, 5.49, 1.75],
+    [510, 63.09, 13.47, 12.46, 11.27, 26.56, 4.98, 4.99, 1.75],
+    [610, 66.63, 12.2, 10.68, 11.9, 28.84, 4.35, 4.48, 1.75],
+    [710, 70.18, 10.94, 8.91, 12.53, 31.11, 3.72, 3.97, 1.75],
+    [810, 73.72, 9.67, 7.14, 13.16, 33.39, 3.09, 3.47, 1.75],
+    [910, 77.27, 8.41, 5.37, 13.8, 35.67, 2.45, 2.96, 1.75],
+    [1010, 80.81, 7.14, 3.59, 14.43, 37.95, 1.82, 2.46, 1.75],
+    [1075, 83.11, 6.32, 2.44, 14.84, 39.43, 1.41, 2.13, 1.75],
+    [1087.5, 76.86, 6.16, 5.57, 14.92, 36.37, 1.33, 2.06, 1.75],
+    [1100, 34, 6, 27, 15, 15, 1.25, 2, 1.75]
+  ];
+  const SELF_TEST_DEFAULTS = {
+    blankT: 36, blankW: 88, totalL: 2200, loomL: 500, shoulderL: 60,
+    loomW: 34, rootW: 56, bladeW: 84, tipR: 25,
+    loomT: 28, rootT: 16, tipT: 6, edgeT: 3.5,
+    ridgeRoot: 12, ridgeTip: 4,
+    density: 370, submergedL: 650, cantAngle: 15,
+    step: 100, subDiv: 2, stlProfile: 'smooth'
+  };
+
+  function runSelfTest() {
+    const EPS_TEST = 0.05;
+    const diffs = [];
+    const stations = getDynamicStations(SELF_TEST_DEFAULTS);
+
+    if (stations.length !== SELF_TEST_GOLDEN.length) {
+      diffs.push(`Antal stationer: väntat ${SELF_TEST_GOLDEN.length}, fick ${stations.length}`);
+    }
+
+    const names = ['x', 'Bredd (W)', 'Tjocklek (T)', 'Sågstopp bredd', 'Sågstopp tjocklek', 'Fas ovansida', 'Fas kant', 'Ryggås från mitt', 'Fasstopp från mitt'];
+    SELF_TEST_GOLDEN.forEach((row, i) => {
+      const st = stations[i];
+      if (!st) return;
+      const g = getGeometryAt(st.x, SELF_TEST_DEFAULTS);
+      const actual = [g.x, g.w, g.t, g.rawSawW, g.rawSawT, g.rawTopInset, g.rawEdgeDrop, g.ridgeW / 2, g.edgeT / 2];
+      row.forEach((expected, j) => {
+        if (Math.abs(expected - actual[j]) > EPS_TEST) {
+          diffs.push(`Station ${row[0]} mm, ${names[j]}: väntat ${expected}, fick ${actual[j].toFixed(2)}`);
+        }
+      });
+    });
+
+    if (diffs.length) {
+      console.warn('Självtest misslyckades – sågtabellen för standardvärden stämmer inte längre mot facit:', diffs);
+      const banner = document.getElementById('selfTestBanner');
+      banner.textContent = `⚠ Självtest misslyckades: sågtabellen för standardvärden avviker från facit i koden (${diffs.length} avvikelser – se webbläsarkonsolen). Lita inte på måtten innan detta är åtgärdat.`;
+      banner.classList.add('visible');
+    }
+  }
+
   initHelp();
   updateAll();
+  runSelfTest();
 </script>
 </body>
 </html>
