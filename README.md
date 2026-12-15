@@ -4,8 +4,8 @@ Ett verktyg för att planera och såga en grönlandspaddel. Man matar in måtten
 
 Allt körs i webbläsaren. Det finns inget bygge, ingen server och inga beroenden. Öppna HTML-filen med dubbelklick (`file://`) eller lägg den på valfri statisk webbhost. Den enda externa kopplingen är anonym besöksstatistik, som bara körs på den publicerade sidan (se [Besöksstatistik](#besöksstatistik)).
 
-> **Nuvarande version: [`prototype/paddelkonfigurator-v10.html`](prototype/paddelkonfigurator-v10.html).**
-> De äldre filerna (v1–v9) ligger kvar som historik. Se [Versioner](#versioner).
+> **Nuvarande version: [`prototype/paddelkonfigurator-v11.html`](prototype/paddelkonfigurator-v11.html).**
+> De äldre filerna (v1–v10) ligger kvar som historik. Se [Versioner](#versioner).
 
 ## Innehåll
 
@@ -29,7 +29,7 @@ Allt körs i webbläsaren. Det finns inget bygge, ingen server och inga beroende
 
 ## Snabbstart
 
-1. Öppna `prototype/paddelkonfigurator-v10.html` i en modern webbläsare (Chrome, Edge, Firefox, Safari).
+1. Öppna `prototype/paddelkonfigurator-v11.html` i en modern webbläsare (Chrome, Edge, Firefox, Safari).
 2. Ändra måtten i vänsterpanelen. Allt uppdateras direkt.
 3. Håll muspekaren över ett fält (eller tryck på **i**) för en förklaring med minibild.
 
@@ -47,7 +47,8 @@ padelkonfigurator/
     ├── paddelkonfigurator-v7.html   ← geometri, 3D, STL, sågstopp (grunden)
     ├── paddelkonfigurator-v8.html   ← + spara/ladda konfiguration
     ├── paddelkonfigurator-v9.html   ← + kontroll av orimliga mått
-    └── paddelkonfigurator-v10.html  ← + hjälp, guide, 3D-fokus, fullskärm, sidfot, CSP
+    ├── paddelkonfigurator-v10.html  ← + hjälp, guide, 3D-fokus, fullskärm, sidfot, CSP
+    └── paddelkonfigurator-v11.html  ← + svenska/engelska (språkväljare)
 ```
 
 Varje version är **en enda fristående HTML-fil** (CSS och JavaScript inbäddade). En ny version har skapats genom att kopiera föregående fil och bygga vidare, och varje version har en egen commit i git.
@@ -61,8 +62,9 @@ Varje version är **en enda fristående HTML-fil** (CSS och JavaScript inbäddad
 | v8 | Spara/ladda konfiguration som JSON. |
 | v9 | Validering av orimliga mått (negativa sågdjup m.m.) med visuell markering. |
 | v10 | Hjälpkort med minibilder, guide och ordlista, 3D-fokus/panorering/fullskärm, sidfot, CSP och härdning. |
+| v11 | Språkstöd: svenska och engelska (språkväljare, standard efter webbläsarens språk). Hjälp, guide och gränssnitt är översatta. |
 
-> Versionsnumret står hårdkodat på tre ställen i v10: `<title>`, `<h1>` och sidfoten. Uppdatera alla när du skapar en ny version.
+> Versionsnumret står hårdkodat på tre ställen i v11: `<title>`, `<h1>` och sidfoten. Uppdatera alla när du skapar en ny version.
 
 ## Koordinater och enheter
 
@@ -242,7 +244,7 @@ Appen är klientbaserad och har ingen backend. En säkerhetsgranskning av v10 hi
 Arbetsflödet [`.github/workflows/pages.yml`](.github/workflows/pages.yml) publicerar vid varje push till `main`:
 
 - Det väljer den **högsta** `prototype/paddelkonfigurator-vN.html` (`sort -V`) och kopierar den till `_site/index.html`. Det finns alltså ingen dubblerad fil i repot, och en ny version publiceras automatiskt när den pushas.
-- **Äldre versioner (v1–v9) publiceras inte**, så sidan har bara den version som har CSP och härdning.
+- **Äldre versioner (v1–v10) publiceras inte**, så sidan har bara den version som har CSP och härdning.
 - **Engångsinställning:** i repots *Settings → Pages* ska *Source* vara **GitHub Actions**. Därefter bygger och publicerar arbetsflödet av sig självt (se fliken *Actions*).
 - Adressen blir `https://<användare>.github.io/<repo>/`. Allt i appen använder relativa sökvägar och inga externa resurser (förutom statistiken), så den fungerar under en undersökväg.
 - GitHub Pages kan inte sätta egna HTTP-headers (se ovan), så bara meta-CSP:n gäller.
